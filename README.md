@@ -15,6 +15,7 @@ Scavenge the woods by day, barricade the door and windows before dark, claim the
 - **Day and night.** Days are for going out. From 21:00 to 05:00 zombies hit your cabin every hour, harder every night. Every 7th night is a Blood Moon. Each day has weather: clear, rain (fewer encounters, slower going, better fishing) or fog (easier sneaking).
 - **Your cabin.** Barricade the door and two windows with planks and nails. Build a sawbench, workbench, fence or stone wall, lookout, reinforced door and shutters.
 - **The woods.** A world that grows as you explore it: forests, meadows, lakes and hills, connected by roads (twice as fast). Every place has its own rooms to search, each with its own loot, and some with a surprise: a noise (an enemy guarding bonus loot), a locked door, a trap or a hidden stash. Forests (logs), lakes (fish) and quarries (stone) never run out.
+- **Pantry.** The cabin holds 40 food; a food storage on your land adds 150 (fence it, or it gets raided).
 - **Your land.** Claim searched-out squares next to your base, demolish what's there for materials, turn it into a farm or orchard, and fence it in. Inside a standing fence you're safe, even at night.
 - **Sneaking.** Enemies that haven't seen you can be snuck past or ambushed.
 - **Survival.** Food, energy and health, with warnings before anything gets dangerous. Shelters (motels, barns, caves…) let you spend a night away from home.

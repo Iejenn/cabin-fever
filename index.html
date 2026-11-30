@@ -141,6 +141,13 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 .modes{display:grid;gap:10px;margin-top:12px}
 .mode{display:block;width:100%;padding:14px 16px}
 .mode strong{display:block;font-size:17px}
+.landlist{display:grid;gap:8px}
+.landrow{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.landrow strong{display:block}
+.landrow small{color:var(--mute);font-size:13px}
+.landrow .bar{margin-top:0;grid-template-columns:6.5em minmax(0,1fr) 4.4em}
+.landbtns{display:flex;flex-wrap:wrap;gap:6px}
+.nofence{margin:0;font-size:14px;color:var(--accent)}
 .slots{display:grid;gap:10px;margin-top:12px}
 .slot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .slot.cur{border-color:var(--ink)}
@@ -154,6 +161,7 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 .res span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:14px;white-space:nowrap}
 .res span b{font-weight:600}
 .res span.zero{color:var(--mute)}
+.res span.full{border-color:var(--accent);color:var(--accent)}
 .defrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:8px}
 .defrow .bar{margin-top:0}
 details{margin-top:10px}
@@ -357,6 +365,7 @@ const Engine = (() => {
     berries: { n: 'Wild berries', w: 1, k: 'food', food: 12, sick: 0.2, d: 'Ninety percent sure these are the good ones.' },
     mystery: { n: 'Unlabeled can', w: 1, k: 'food', food: [5, 45], sick: 0.25, d: 'Could be peaches. Could be dog food.' },
     apple: { n: 'Apple', w: 1, k: 'food', food: 14, d: 'Crisp. A little bruised. Like you.' },
+    energy: { n: 'Energy drink', w: 1, k: 'food', food: 5, en: 35, d: 'Warm, flat, 400% of your daily sugar. Wide awake.' },
     potato: { n: 'Potato', w: 1, k: 'food', food: 20, d: 'Homegrown. You are a farmer now.' },
     bandage: { n: 'Bandage', w: 1, k: 'med', hp: 20, d: 'Mostly clean.' },
     medkit: { n: 'First aid kit', w: 1, k: 'med', hp: 45, d: 'Everything you need, plus expired aspirin.' },
@@ -445,18 +454,18 @@ const Engine = (() => {
     clearing: [['Berry bushes', [['berries', 4], ['seeds', 1]]], ['Old shed', [['seeds', 2], ['plank', 1], ['nails', 1]]]],
     logging: [['Timber stacks', [['plank', 3], ['log', 2]]], ['Tool shed', [['nails', 3], ['fireaxe', 1], ['scrap', 1]]], ["Foreman's trailer", [['jerky', 2], ['whiskey', 1], ['nails', 1]]]],
     ranger: [['Front desk', [['bandage', 2], ['jerky', 1]]], ['First aid room', [['medkit', 1], ['bandage', 2], ['pills', 1]]], ['Equipment locker', [['crowbar', 1], ['nails', 1], ['scrap', 1]]]],
-    gas: [['Shop shelves', [['trailmix', 3], ['jerky', 2]]], ['Back storage', [['peaches', 1], ['mystery', 2], ['beans', 1]]], ['Repair bay', [['scrap', 2], ['nails', 2]]]],
+    gas: [['Shop shelves', [['trailmix', 3], ['jerky', 2], ['energy', 2]]], ['Back storage', [['peaches', 1], ['mystery', 2], ['beans', 1]]], ['Repair bay', [['scrap', 2], ['nails', 2]]]],
     campground: [['Tents', [['trailmix', 2], ['beans', 1], ['bandage', 1]]], ['Camp store', [['beans', 2], ['whiskey', 1]]], ['Woodpile', [['plank', 2], ['nails', 1]]]],
     stand: [['The platform', [['jerky', 2], ['machete', 1]]], ['Supply box', [['plank', 2], ['nails', 2]]]],
     bus: [['Seats', [['trailmix', 2], ['scrap', 1]]], ["Driver's cabin", [['pills', 1], ['bandage', 1]]], ['Luggage hold', [['scrap', 2], ['nails', 2]]]],
-    farm: [['Living room', [['beans', 1], ['whiskey', 1], ['bandage', 1]]], ['Kitchen', [['beans', 2], ['peaches', 1], ['mystery', 1]]], ['Bedroom', [['bandage', 1], ['pills', 1]]], ['Garage', [['nails', 3], ['plank', 2], ['shovel', 1], ['seeds', 2]]]],
+    farm: [['Living room', [['beans', 1], ['whiskey', 1], ['bandage', 1]]], ['Kitchen', [['beans', 2], ['peaches', 1], ['mystery', 1], ['energy', 2]]], ['Bedroom', [['bandage', 1], ['pills', 1]]], ['Garage', [['nails', 3], ['plank', 2], ['shovel', 1], ['seeds', 2]]]],
     quarry: [['Rubble piles', [['stone', 3], ['scrap', 1]]], ['Site office', [['nails', 2], ['crowbar', 1]]], ['Machine shed', [['scrap', 3], ['nails', 2]]]],
-    summer: [['Mess hall', [['beans', 2], ['trailmix', 2]]], ["Nurse's cabin", [['bandage', 2], ['pills', 1], ['medkit', 1]]], ['Bunk cabins', [['trailmix', 1], ['plank', 1]]], ['Boathouse', [['nails', 2], ['plank', 2], ['fish', 1]]]],
+    summer: [['Mess hall', [['beans', 2], ['trailmix', 2], ['energy', 1]]], ["Nurse's cabin", [['bandage', 2], ['pills', 1], ['medkit', 1]]], ['Bunk cabins', [['trailmix', 1], ['plank', 1]]], ['Boathouse', [['nails', 2], ['plank', 2], ['fish', 1]]]],
     car: [['Front seats', [['mystery', 1], ['whiskey', 1]]], ['Trunk', [['scrap', 2], ['nails', 1]]]],
     chapel: [['Pews', [['beans', 1], ['bandage', 1]]], ['Vestry', [['peaches', 2], ['beans', 1], ['nails', 1]]]],
     tower: [['Equipment hut', [['scrap', 2], ['nails', 2]]]],
     road: [['Ditch', [['scrap', 2], ['nails', 1], ['mystery', 1]]]],
-    diner: [['Counter', [['peaches', 1], ['jerky', 1]]], ['Kitchen', [['beans', 2], ['machete', 1]]], ['Storage room', [['beans', 1], ['nails', 1], ['whiskey', 1]]]],
+    diner: [['Counter', [['peaches', 1], ['jerky', 1]]], ['Kitchen', [['beans', 2], ['machete', 1], ['energy', 2]]], ['Storage room', [['beans', 1], ['nails', 1], ['whiskey', 1]]]],
     motel: [['Reception', [['bandage', 1], ['trailmix', 1]]], ['Room 4', [['pills', 1], ['bandage', 1]]], ['Room 9', [['whiskey', 1], ['mystery', 1]]], ['Maintenance closet', [['nails', 3], ['plank', 2]]]],
     hardware: [['Front aisles', [['nails', 4], ['plank', 1]]], ['Tool wall', [['crowbar', 1], ['fireaxe', 1]]], ['Back storage', [['nails', 4], ['scrap', 2]]]],
     trailer: [['Blue trailer', [['beans', 2], ['mystery', 1]]], ['Rusty trailer', [['nails', 2], ['scrap', 1]]], ["Owner's office", [['whiskey', 1], ['nails', 2], ['beans', 1]]]],
@@ -515,7 +524,13 @@ const Engine = (() => {
   const LAND = {
     farm: { n: 'Potato farm', cost: { seeds: 2, plank: 4 }, crop: 'potato', yield: 3, d: '3 potatoes every morning (if the fence held).' },
     orchard: { n: 'Apple orchard', cost: { apple: 3, plank: 3 }, crop: 'apple', yield: 4, d: '4 apples every morning (if the fence held).' },
+    storage: { n: 'Food storage', cost: { plank: 10, nails: 6 }, d: 'Room for 150 more food items in your pantry. Keep it fenced, or the dead help themselves.' },
   };
+  const PANTRY = 40, STORAGE = 150;
+  const pantryCap = (s) => PANTRY + STORAGE * Object.values(s.claims || {}).filter((cl) => cl.use === 'storage').length;
+  const pantryUsed = (s) => s.stash.filter((i) => ITEMS[i.id].k === 'food').reduce((a, i) => a + i.n, 0);
+  // add food to the stash, but only as much as the pantry holds; returns how many did not fit
+  const toPantry = (s, id, n) => { if (ITEMS[id].k !== 'food') { add(s.stash, id, n); return 0; } const room = Math.max(0, pantryCap(s) - pantryUsed(s)), k = Math.min(room, n); if (k) add(s.stash, id, k); return n - k; };
   const FENCES = {
     wood: { n: 'Wooden fence', cost: { plank: 6, nails: 3 }, max: 100, fix: { plank: 2, nails: 1 }, fixHp: 40 },
     stone: { n: 'Stone wall', cost: { stone: 8, plank: 2 }, max: 250, fix: { stone: 2 }, fixHp: 60 },
@@ -530,6 +545,8 @@ const Engine = (() => {
     return !!w && !['lake', 'road'].includes(T.type) && w.u >= T.s;
   }
   // safe ground: your own land with a fence that is still standing
+  // standing in the cabin or on your own land (not holed up somewhere)
+  const onBase = (s) => !s.dead && (s.loc.k === 'cabin' || (s.loc.k === 'woods' && !s.loc.hole && isBase(s, s.loc.x, s.loc.y)));
   const tileLabel = (s, x, y) => { const cl = s.claims && s.claims[key(x, y)]; return cl && LAND[cl.use] ? LAND[cl.use].n.toLowerCase() : cl && cl.use === 'cleared' ? 'cleared field' : tileAt(x, y).n.toLowerCase(); };
   const safeHere = (s) => s.loc.k === 'woods' && s.claims && s.claims[key(s.loc.x, s.loc.y)] && s.claims[key(s.loc.x, s.loc.y)].fence && s.claims[key(s.loc.x, s.loc.y)].fence.hp > 0;
   // man-made places you can tear boards and nails out of once they are searched out
@@ -699,7 +716,7 @@ const Engine = (() => {
       while (s.acc >= ft) { s.acc -= ft; if (c.food > 0) c.food--; else { c.hp -= 1; starving = true; } }
       // energy: awake drains ~1 per 15 min, sleep restores 12 per hour; at 0 you start losing health
       if (rate !== 1) c.en = Math.min(100, c.en + step / 5);
-      else { c.eacc += step; while (c.eacc >= 15) { c.eacc -= 15; if (c.en > 0) c.en--; else { c.hp -= 1; exhausted = true; } } }
+      else { c.eacc += step; while (c.eacc >= 20) { c.eacc -= 20; if (c.en > 0) c.en--; else { c.hp -= 1; exhausted = true; } } }
       needs(s, ev);
       if (c.hp <= 0) { die(s, ev, starving ? 'Starved to death' : 'Collapsed from exhaustion', rng); break; }
       if (s.t % 60 === 0) {
@@ -731,8 +748,13 @@ const Engine = (() => {
     // harvest: farms and orchards fill the stash every morning, unless the crops got trampled
     for (const [k, cl] of Object.entries(s.claims || {})) {
       const U = LAND[cl.use]; if (!U) continue; const [x, y] = k.split(',').map(Number);
+      if (!U.crop) {
+        // food storage: if something got in, it ate some of your food
+        if (cl.trampled) { cl.trampled = false; let lost = 0; for (const it of s.stash.slice()) if (ITEMS[it.id].k === 'food' && lost < 6) { const m = Math.min(it.n, 6 - lost); remove(s.stash, it.id, m); lost += m; } if (lost) ev.push(['bad', `Something got into your food storage last night: ${lost} food gone. Fence it.`]); }
+        continue;
+      }
       if (cl.trampled) { cl.trampled = false; ev.push(['bad', `Your ${U.n.toLowerCase()} got trampled in the night. No harvest today. A fence would have helped.`]); }
-      else { add(s.stash, U.crop, U.yield); ev.push(['good', `Harvest from your ${U.n.toLowerCase()}: ${U.yield} ${U.crop === 'potato' ? 'potatoes' : 'apples'}, into the stash.`]); }
+      else { const over = toPantry(s, U.crop, U.yield), got = U.yield - over; ev.push([got ? 'good' : 'bad', `Harvest from your ${U.n.toLowerCase()}: ${got} ${U.crop === 'potato' ? 'potatoes' : 'apples'} into the pantry${over ? `, ${over} spoiled because the pantry is full` : ''}.`]); }
     }
   }
 
@@ -955,8 +977,12 @@ const Engine = (() => {
         encounter(s, ev, rng, 0.02); break;
       }
       case 'claim': case 'demolish': case 'reform': case 'fencebuild': case 'fencefix': {
-        if (L.k !== 'woods' || L.hole) return fail('Stand on the land first.');
-        const k = key(L.x, L.y), T = tileAt(L.x, L.y); s.claims = s.claims || {}; const cl = s.claims[k];
+        // fences can be handled from anywhere on your own land (the land overview); the rest needs you on the square
+        const remote = cmd.x !== undefined && ['fencebuild', 'fencefix'].includes(cmd.t);
+        if (remote) { if (!onBase(s)) return fail('Go home first: you can look after your fences from anywhere on your own land.'); }
+        else if (L.k !== 'woods' || L.hole) return fail('Stand on the land first.');
+        const tx = remote ? cmd.x : L.x, ty = remote ? cmd.y : L.y;
+        const k = key(tx, ty), T = tileAt(tx, ty); s.claims = s.claims || {}; const cl = s.claims[k];
         if (cmd.t === 'claim') {
           if (!claimable(s, L.x, L.y)) return fail('You can only claim searched-out land right next to your cabin or your other land.');
           s.claims[k] = { use: 'wild', fence: null }; tick(s, 15, ev, rng);
@@ -976,7 +1002,7 @@ const Engine = (() => {
           if (cl.use !== 'cleared') return fail(cl.use === 'wild' ? 'Clear the land first.' : 'Already in use.');
           if (!canPay(s, U.cost)) return fail(`You need ${costText(U.cost)}.`);
           pay(s, U.cost); cl.use = cmd.to; tire(s, 8); gain(s, ev, 'survival', 5); tick(s, 120, ev, rng);
-          ev.push(['good', `You lay out a ${U.n.toLowerCase()}. ${U.d} Fence it, or the dead will trample it.`]); break;
+          ev.push(['good', `You lay out ${/^[aeiou]/i.test(U.n) ? 'an' : 'a'} ${U.n.toLowerCase()}. ${U.d} Fence it, or the dead will trample it.`]); break;
         }
         if (cmd.t === 'fencebuild') {
           const tier = cl.fence ? (cl.fence.tier === 'wood' ? 'stone' : null) : 'wood'; if (!tier) return fail('It already has a stone wall.');
@@ -1024,7 +1050,7 @@ const Engine = (() => {
         if (s.tutClaimed) return fail('Already claimed.');
         if (!(st.barricaded >= 1 && st.chopped >= 3 && s.up.sawbench && st.sawn >= 1 && dayOf(s.t) >= 2)) return fail('Finish the tutorial first.');
         s.tutClaimed = true;
-        for (const [id, n] of [['beans', 4], ['jerky', 3], ['peaches', 2], ['nails', 10], ['bandage', 2], ['plank', 4]]) add(s.stash, id, n);
+        for (const [id, n] of [['beans', 4], ['jerky', 3], ['peaches', 2], ['nails', 10], ['bandage', 2], ['plank', 4]]) { const over = toPantry(s, id, n); if (over) add(c.inv, id, over); }
         ev.push(['good', 'Under the porch you find a crate with a note in Walt\'s handwriting: "If you made it a night, you\'ll make it a week. Don\'t touch the whiskey." Inside: 4 beans, 3 jerky, 2 peaches, 10 nails, 2 bandages, 4 planks. All in your stash.']);
         break;
       }
@@ -1052,7 +1078,7 @@ const Engine = (() => {
         tire(s, 4); gain(s, ev, 'carpentry', 3); tick(s, 30, ev, rng); ev.push(['good', `You nail planks across the ${d.n.toLowerCase()}. ${was}→${d.hp}.`]); break;
       }
       case 'repairfence': {
-        const f = s.def.fence; if (L.k !== 'cabin' || !f) return fail('You do not have a fence.');
+        const f = s.def.fence; if (!f) return fail('You do not have a fence.'); if (!onBase(s)) return fail('Go home first.');
         if (f.hp >= f.max) return fail('The fence is in good shape.');
         const cost = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 }; if (!canPay(s, cost)) return fail(`You need ${costText(cost)}.`);
         pay(s, cost); const was = f.hp; f.hp = Math.min(f.max, f.hp + (f.tier === 'stone' ? 60 : 50) + 3 * b(s, 'carpentry')); tire(s, 5); gain(s, ev, 'carpentry', 3); tick(s, 45, ev, rng); ev.push(['good', `You patch the fence. ${was}→${f.hp}.`]); break;
@@ -1076,7 +1102,7 @@ const Engine = (() => {
       case 'cook': {
         const R = STOVE[cmd.id]; if (L.k !== 'cabin' || !R) return fail('Cook what?');
         if (!canPay(s, R.cost)) return fail(`You need ${costText(R.cost)}.`);
-        pay(s, R.cost); add(s.stash, R.gives); tire(s, 2); gain(s, ev, 'cooking', 5); tick(s, 30, ev, rng);
+        pay(s, R.cost); if (toPantry(s, R.gives, 1)) add(c.inv, R.gives); tire(s, 2); gain(s, ev, 'cooking', 5); tick(s, 30, ev, rng);
         ev.push(['good', `${R.n}: done. It goes in the stash, smelling great.`]); break;
       }
       case 'sleep': {
@@ -1102,6 +1128,7 @@ const Engine = (() => {
         remove(src, cmd.id); const parts = [];
         if (it.food) { const base = Array.isArray(it.food) ? rint(rng, it.food[0], it.food[1]) : it.food; const f = Math.round(base * (1 + 0.04 * b(s, 'cooking'))); c.food = Math.min(100, c.food + f); parts.push(`+${f} food`); gain(s, ev, 'cooking', it.sick ? 3 : 1); }
         if (it.hp) { c.hp = Math.min(100, c.hp + it.hp); parts.push(`+${it.hp} health`); }
+        if (it.en) { c.en = Math.min(100, c.en + it.en); parts.push(`+${it.en} energy`); }
         ev.push(['good', `${it.n}. ${it.d} (${parts.join(', ')})`]);
         if (it.sick && rng() < it.sick * (1 - 0.9 * fade(b(s, 'cooking'), 0.9))) { const d = rint(rng, 4, 10); c.hp -= d; ev.push(['bad', `Your stomach files a formal complaint. -${d} health.`]); if (c.hp <= 0) { die(s, ev, 'Died of something they ate', rng); break; } }
         if (s.combat) enemyTurn(s, ev, rng); else tick(s, 5, ev, rng);
@@ -1110,15 +1137,17 @@ const Engine = (() => {
       case 'drop': {
         if (!remove(c.inv, cmd.id)) return fail('You do not have that.');
         unequipIfGone(c);
-        if (L.k === 'cabin') add(s.stash, cmd.id); else { const w = s.world[key(L.x, L.y)]; w.ground = w.ground || []; add(w.ground, cmd.id); }
+        if (L.k === 'cabin') { if (toPantry(s, cmd.id, 1)) { add(c.inv, cmd.id); return fail(`The pantry is full (${pantryCap(s)} food). Eat something, or build a food storage on your land.`); } } else { const w = s.world[key(L.x, L.y)]; w.ground = w.ground || []; add(w.ground, cmd.id); }
         ev.push(['info', `You put down the ${ITEMS[cmd.id].n.toLowerCase()}.`]); break;
       }
       // Convenience: bring everything of some kinds home in one tap (no time cost)
       case 'stashall': {
         if (L.k !== 'cabin') return fail('Your stash is in the cabin.');
         const kinds = cmd.kinds || ['mat']; let n = 0;
-        for (const it of c.inv.slice()) if (kinds.includes(ITEMS[it.id].k) && it.id !== c.weapon && it.id !== 'hatchet') { add(s.stash, it.id, it.n); remove(c.inv, it.id, it.n); n += it.n; }
-        unequipIfGone(c); if (!n) return fail('Nothing like that in your bag.');
+        let left = 0;
+        for (const it of c.inv.slice()) if (kinds.includes(ITEMS[it.id].k) && it.id !== c.weapon && it.id !== 'hatchet') { const k = it.n, over = toPantry(s, it.id, k); remove(c.inv, it.id, k - over); n += k - over; left += over; }
+        unequipIfGone(c); if (!n) return fail(left ? `The pantry is full (${pantryCap(s)} food).` : 'Nothing like that in your bag.');
+        if (left) ev.push(['bad', `The pantry is full: ${left} food stays in your bag.`]);
         ev.push(['info', `You unload ${n} ${n === 1 ? 'thing' : 'things'} into the stash.`]); break;
       }
       case 'takeall': {
@@ -1220,7 +1249,7 @@ const Engine = (() => {
         if (!cl && claimable(s, L.x, L.y)) a('Claim this land', { t: 'claim' }, 'main', 'land');
         if (cl) {
           if (cl.use === 'wild') a('Demolish and clear · 2h', { t: 'demolish' }, '', 'land');
-          if (cl.use === 'cleared') for (const [id, U] of Object.entries(LAND)) a(`Make a ${U.n.toLowerCase()} · ${costText(U.cost)}`, { t: 'reform', to: id }, canPay(s, U.cost) ? '' : 'muted', 'land');
+          if (cl.use === 'cleared') for (const [id, U] of Object.entries(LAND)) a(`Make ${/^[aeiou]/i.test(U.n) ? 'an' : 'a'} ${U.n.toLowerCase()} · ${costText(U.cost)}`, { t: 'reform', to: id }, canPay(s, U.cost) ? '' : 'muted', 'land');
           const F = cl.fence;
           if (!F) a(`Build a wooden fence · ${costText(FENCES.wood.cost)}`, { t: 'fencebuild' }, canPay(s, FENCES.wood.cost) ? '' : 'muted', 'land');
           else {
@@ -1259,7 +1288,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1445,7 +1474,7 @@ const HOWTO = [
   ['Day and night', 'Daytime (06:00–20:00) is for going out. From 21:00 to 05:00 zombies attack your cabin every hour. Be home before dark, or hole up in a shelter.'],
   ['The top bar', 'Heart = health, fork = food, lightning = energy, bag = weight carried. They turn red when low, and you get a warning when one gets dangerous.'],
   ['Food and energy', 'Food drops all the time. At 0 you lose health until you eat. Energy drops while awake. Below 50 all your skills get weaker, and at 0 you lose health. Sleep fixes energy.'],
-  ['Your cabin', 'Barricade the door and windows with planks and nails. Build a sawbench (logs into planks), workbench, fence, lookout, vegetable patch, reinforced door and shutters.'],
+  ['Your cabin', 'Barricade the door and windows with planks and nails. Build a sawbench (logs into planks), workbench, fence or stone wall, lookout, reinforced door and shutters. The pantry holds 40 food; a food storage on your land adds 150. The Cabin tab lists all your land and fences.'],
   ['Exploring', 'Every place has its own rooms or areas to search (30 minutes each), with their own loot. Tap a square on the map to see the rooms and possible finds. Some rooms have a surprise: a noise (an enemy, plus bonus loot if you win), a locked door (a crowbar helps), a trap, or a hidden stash. Forests (logs), lakes (fish) and quarries (stone) never run out. Further away means better loot but nastier enemies.'],
   ['Skills', 'Combat, sneaking, scavenging, carpentry, survival and cooking get better as you use them, with no level cap. Tiredness lowers them until you sleep. Enemies that have not seen you can be snuck past or ambushed.'],
   ['Dying', 'Scavenger: you wake up at the cabin with everything. Survivor: your bag stays where you died (go back for it) and you lose 10% of your skill experience. Hardcore: the run is over.'],
@@ -1463,7 +1492,8 @@ function roadIcon(x, y) {
 // places on a road keep the road drawn underneath, so the network never looks broken
 const SPROUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-4 3-6 7-6 0 4-3 6-7 6zM4 21h16"/></svg>';
 const APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6.5" fill="currentColor"/><rect x="10.5" y="14" width="3" height="8" fill="currentColor"/></svg>';
-const landGlyph = (cl) => cl.use === 'farm' ? SPROUT : cl.use === 'orchard' ? APPLE : cl.use === 'cleared' ? '_' : '⚑';
+const CRATE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10"/></svg>';
+const landGlyph = (cl) => cl.use === 'farm' ? SPROUT : cl.use === 'orchard' ? APPLE : cl.use === 'storage' ? CRATE : cl.use === 'cleared' ? '_' : '⚑';
 const PLACE = {
   gas: '<path d="M5 21V4h9v17M5 10h9M3 21h13M14 7h2l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   diner: '<path d="M4 9h12v4a6 6 0 0 1-6 6h0a6 6 0 0 1-6-6zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3M3 21h14"/>',
@@ -1623,7 +1653,9 @@ function renderDock(A) {
 // --- cabin tab: resources, barricades with inline buttons, affordable builds first
 function renderCabin(A) {
   const inside = S.loc.k === 'cabin' && !S.dead && !S.combat, c = S.char;
-  const res = ['log', 'plank', 'nails', 'scrap', 'seeds', 'fish', 'potato'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(/^Raw fish$/, 'Fish'))} <b>${n}</b></span>` : ''; }).join('');
+  const pu = E.pantryUsed(S), pc = E.pantryCap(S);
+  const pantry = `<span class="${pu >= pc ? 'full' : ''}">Pantry <b>${pu}/${pc}</b></span>`;
+  const res = pantry + ['log', 'plank', 'nails', 'scrap', 'seeds', 'fish', 'potato'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(/^Raw fish$/, 'Fish'))} <b>${n}</b></span>` : ''; }).join('');
   let h = recentHtml() + `<h2>Walt's cabin</h2><p class="sub">${inside ? 'Barricade, build, cook. Materials come from your stash and bag together.' : 'You are not inside. Building and barricading happen in the cabin.'}</p><div class="res">${res}</div><h4>Barricades</h4>`;
   for (const [k, d] of Object.entries(S.def)) {
     const a = A.find((x) => (x.cmd.t === 'barricade' && x.cmd.p === k) || (k === 'fence' && x.cmd.t === 'repairfence'));
@@ -1632,6 +1664,7 @@ function renderCabin(A) {
   }
   { const today = E.dayOf(S.t - 360), next = Math.ceil(today / 7) * 7 === today && E.isNight(S.t) ? today : Math.ceil((E.dayOf(S.t) + (E.isBlood(E.dayOf(S.t)) ? 0 : 0)) / 7) * 7;
     h += `<p class="note">Barricade costs 2 planks and 1 nails. Attacks come every hour from 21:00. ${E.isBlood(E.dayOf(S.t)) && !E.isNight(S.t) ? '<b>Tonight is a Blood Moon: double the horde.</b>' : `Next Blood Moon: night ${next || 7}.`}</p>`; }
+  h += landOverview();
   const groups = { tools: 'Tools', saw: 'Sawbench', cook: 'Wood stove', build: 'Build', craft: 'Craft at the workbench' };
   if (inside) for (const [g, lab] of Object.entries(groups)) {
     const l = A.filter((a) => a.group === g); if (!l.length) continue;
@@ -1642,10 +1675,30 @@ function renderCabin(A) {
   const built = Object.keys(S.up); if (built.length) h += `<p class="note">Built: ${built.map((k) => E.UPGRADES[k].n.toLowerCase()).join(', ')}.</p>`;
   // stash
   h += `<div class="boxhead"><h3>Cabin stash</h3></div>`;
-  h += S.stash.length ? `<div class="rows">${S.stash.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${inside && ['food', 'med'].includes(E.ITEMS[i.id].k) ? btn(E.ITEMS[i.id].k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</div>`).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
+  h += S.stash.length ? `<div class="rows">${S.stash.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${inside && ['food', 'med'].includes(E.ITEMS[i.id].k) ? btn(E.ITEMS[i.id].en ? 'Drink' : E.ITEMS[i.id].k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</div>`).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
   $('cabin').innerHTML = h;
 }
 
+// --- land overview: all your land and its fences, with repair/build buttons (work from anywhere on your land)
+const costTxt = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${E.ITEMS[id].n.toLowerCase()}`).join(', ');
+const canAfford = (cost) => Object.entries(cost).every(([id, n]) => cnt(id) >= n);
+const LAND_NAME = { wild: 'Claimed, not cleared', cleared: 'Cleared field', farm: 'Potato farm', orchard: 'Apple orchard', storage: 'Food storage' };
+function landOverview() {
+  const claims = Object.entries(S.claims || {}); if (!claims.length && !S.def.fence) return '';
+  const here = E.onBase(S), F = E.FENCES;
+  const fenceBar = (f) => { const p = f.hp / f.max, col = p > 0.75 ? '#3f9a4b' : p >= 0.5 ? '#d9a514' : '#d63c23'; return `<div class="bar"><span>${f.tier === 'stone' ? 'Stone wall' : 'Wood fence'}</span><i><b style="width:${p * 100}%;background:${col}"></b></i><em>${f.hp}/${f.max}</em></div>`; };
+  let h = `<h4>Your land</h4>${here ? '' : '<p class="note" style="margin-top:0">Go home to repair or build fences (anywhere on your own land works).</p>'}<div class="landlist">`;
+  if (S.def.fence) { const f = S.def.fence, fc = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 };
+    h += `<div class="landrow"><div><strong>Cabin</strong><small>Around the cabin</small></div>${fenceBar({ ...f, tier: f.tier || 'wood' })}${f.hp < f.max ? btn(`Repair · ${costTxt(fc)}`, { t: 'repairfence' }, `sm${here && canAfford(fc) ? '' : ' muted'}`) : ''}</div>`; }
+  for (const [k, cl] of claims) {
+    const [x, y] = k.split(',').map(Number), f = cl.fence;
+    let acts = '';
+    if (!f) acts = btn(`Build wood fence · ${costTxt(F.wood.cost)}`, { t: 'fencebuild', x, y }, `sm${here && canAfford(F.wood.cost) ? '' : ' muted'}`);
+    else { if (f.hp < f.max) acts += btn(`Repair · ${costTxt(F[f.tier].fix)}`, { t: 'fencefix', x, y }, `sm${here && canAfford(F[f.tier].fix) ? '' : ' muted'}`); if (f.tier === 'wood') acts += btn(`Stone wall · ${costTxt(F.stone.cost)}`, { t: 'fencebuild', x, y }, `sm${here && canAfford(F.stone.cost) ? '' : ' muted'}`); }
+    h += `<div class="landrow"><div><strong>${esc(LAND_NAME[cl.use] || cl.use)}</strong><small>${esc(E.where(x, y))}</small></div>${f ? fenceBar(f) : '<p class="nofence">No fence: crops get trampled, storage gets raided</p>'}<div class="landbtns">${acts}</div></div>`;
+  }
+  return h + '</div>';
+}
 // --- bag tab: you, skills, grouped bag with tap-for-options
 // what each skill level actually does (same formulas as the engine)
 let skillHelp = false;
@@ -1688,7 +1741,7 @@ function renderBag() {
     const items = c.inv.filter((i) => E.ITEMS[i.id].k === k); if (!items.length) continue;
     h += `<h4>${lab}</h4><div class="rows">` + items.map((i) => {
       const it = E.ITEMS[i.id], eq = c.weapon === i.id, open = openItem === i.id;
-      const p = (S.dead ? '' : k === 'weapon' ? btn(eq ? 'Unequip' : 'Equip', { t: 'use', id: i.id }, 'sm') : prim[k] ? btn(prim[k], { t: 'use', id: i.id }, 'sm') : '') + (inCabin && !S.dead && i.id !== 'hatchet' ? btn('Stash', { t: 'drop', id: i.id }, 'sm') : '');
+      const p = (S.dead ? '' : k === 'weapon' ? btn(eq ? 'Unequip' : 'Equip', { t: 'use', id: i.id }, 'sm') : prim[k] ? btn(it.en ? 'Drink' : prim[k], { t: 'use', id: i.id }, 'sm') : '') + (inCabin && !S.dead && i.id !== 'hatchet' ? btn('Stash', { t: 'drop', id: i.id }, 'sm') : '');
       const dur = i.id === 'hatchet' ? E.hatchetDur(c) : null;
       const info = it.dmg ? `${it.dmg[0]}–${it.dmg[1]} damage.` : it.d || '';
       return `<div class="row"><button class="nm" data-item="${esc(i.id)}" aria-expanded="${open}">${esc(it.n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${it.w * i.n} kg${dur !== null ? ` · ${dur}%` : ''}</small>${eq ? '<span class="tag">in hand</span>' : ''}${dur === 0 ? '<span class="tag">broken</span>' : ''}</button>${p}${open && !S.dead ? `<div class="more"><p>${esc(info)}${it.food ? ` Fills ${Array.isArray(it.food) ? it.food.join('–') : it.food}.` : ''}${it.hp ? ` Heals ${it.hp}.` : ''}${it.sick ? ' Might make you sick.' : ''}</p>${!inCabin && i.id !== 'hatchet' ? btn('Drop 1', { t: 'drop', id: i.id }, 'sm') : ''}${inCabin && i.n > 1 ? btn('Stash all ' + lab.toLowerCase(), { t: 'stashall', kinds: [k] }, 'sm') : ''}${i.id === 'hatchet' ? '<p>Walt\'s hatchet never gets lost when you die. It wears down when you chop and fight; repair it in the Cabin tab.</p>' : ''}</div>` : ''}</div>`;
@@ -1787,9 +1840,9 @@ const LEGEND = [
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
-  ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
+  ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['crate', 'Food storage: +150 pantry space'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
   ['Other', ''], ['×', 'Your dropped bag']];
-$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : ''}>${({ sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
+$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
 document.addEventListener('click', (e) => {
@@ -1842,6 +1895,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.7', 'Energy drains more slowly, and energy drinks turn up in kitchens, gas stations and the camp mess hall. The cabin pantry holds 40 food; build a food storage on claimed land for +150 (fence it, or it gets raided). Land overview in the Cabin tab: see and repair all your fences from anywhere on your land.'],
   ['0.6.1', 'Fix: Sneak past was always refused ("Not now. Something is trying to kill you"). It works now.'],
   ['0.6', 'The log has its own tab on phones; Map and Cabin show what your last action did. The bottom bar is only for walking: search rooms from Here. Up to 3 characters, each with its own mode, woods and cabin (for example a Scavenger and a Hardcore run side by side). Your existing run becomes character 1.'],
   ['0.5.2', 'Fairer start: no noises or traps within 2 blocks of the cabin, and at most one noise per place. Meadows are easier to see in dark mode.'],
