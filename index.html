@@ -141,13 +141,29 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 .modes{display:grid;gap:10px;margin-top:12px}
 .mode{display:block;width:100%;padding:14px 16px}
 .mode strong{display:block;font-size:17px}
-.landlist{display:grid;gap:8px}
-.landrow{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.landrow strong{display:block}
-.landrow small{color:var(--mute);font-size:13px}
-.landrow .bar{margin-top:0;grid-template-columns:6.5em minmax(0,1fr) 4.4em}
-.landbtns{display:flex;flex-wrap:wrap;gap:6px}
-.nofence{margin:0;font-size:14px;color:var(--accent)}
+.cabhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cabhead h2{font-size:22px}
+.away{font-size:13px;color:var(--mute)}
+.sec{border-top:1px solid var(--line);margin-top:4px}
+.sec summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none;font-weight:600}
+.sec summary::-webkit-details-marker{display:none}
+.sec summary::before{content:'▸';color:var(--mute);margin-right:6px;transition:transform .15s}
+.sec[open] summary::before{transform:rotate(90deg)}
+.sec summary span{flex:1}
+.sec summary em{font-style:normal;font-weight:400;font-size:13px;color:var(--mute);text-align:right}
+.sec summary em.warn{color:var(--accent)}
+.sec summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.secbody{padding:0 0 10px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
+.crow:first-child{border-top:0}
+.crow > span:first-child small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+.crow .btn.sm{min-height:40px;padding:4px 12px}
+.cbtns{display:flex;gap:6px;justify-content:flex-end}
+.mini{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.mini i{display:block;width:56px;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.mini i b{display:block;height:100%}
+.nofence{font-size:13px;color:var(--accent);white-space:nowrap}
+.secbody .note{margin-top:6px;font-size:13px}
 .slots{display:grid;gap:10px;margin-top:12px}
 .slot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .slot.cur{border-color:var(--ink)}
@@ -1288,7 +1304,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1650,55 +1666,74 @@ function renderDock(A) {
   $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole && !L.x && !L.y ? ' move' : ''}">${row}</div>`;
 }
 
-// --- cabin tab: resources, barricades with inline buttons, affordable builds first
+// --- cabin tab: compact, foldable sections with a one-line summary each
+const costTxt = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${E.ITEMS[id].n.toLowerCase()}`).join(', ');
+const canAfford = (cost) => Object.entries(cost).every(([id, n]) => cnt(id) >= n);
+const LAND_NAME = { wild: 'Claimed', cleared: 'Cleared field', farm: 'Potato farm', orchard: 'Apple orchard', storage: 'Food storage' };
+// which sections are open (remembered while you play); barricades open by default
+const openSec = new Set(['def']);
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details[data-sec]')) { if (d.open) openSec.add(d.dataset.sec); else openSec.delete(d.dataset.sec); } }, true);
+const sec = (id, title, summary, body, warn) => `<details class="sec" data-sec="${id}"${openSec.has(id) ? ' open' : ''}><summary><span>${title}</span><em class="${warn ? 'warn' : ''}">${summary}</em></summary><div class="secbody">${body}</div></details>`;
+const fcol = (f) => { const p = f.hp / f.max; return p > 0.75 ? '#3f9a4b' : p >= 0.5 ? '#d9a514' : '#d63c23'; };
+const mini = (v, max, col) => `<span class="mini"><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%;background:${col}"></b></i>${v}/${max}</span>`;
+
 function renderCabin(A) {
-  const inside = S.loc.k === 'cabin' && !S.dead && !S.combat, c = S.char;
+  const inside = S.loc.k === 'cabin' && !S.dead && !S.combat;
   const pu = E.pantryUsed(S), pc = E.pantryCap(S);
-  const pantry = `<span class="${pu >= pc ? 'full' : ''}">Pantry <b>${pu}/${pc}</b></span>`;
-  const res = pantry + ['log', 'plank', 'nails', 'scrap', 'seeds', 'fish', 'potato'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(/^Raw fish$/, 'Fish'))} <b>${n}</b></span>` : ''; }).join('');
-  let h = recentHtml() + `<h2>Walt's cabin</h2><p class="sub">${inside ? 'Barricade, build, cook. Materials come from your stash and bag together.' : 'You are not inside. Building and barricading happen in the cabin.'}</p><div class="res">${res}</div><h4>Barricades</h4>`;
+  const res = `<span class="${pu >= pc ? 'full' : ''}">Pantry <b>${pu}/${pc}</b></span>` + ['log', 'plank', 'nails', 'scrap', 'stone', 'seeds'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(' metal', ''))} <b>${n}</b></span>` : ''; }).join('');
+  let h = recentHtml() + `<div class="cabhead"><h2>Walt's cabin</h2>${inside ? '' : '<span class="away">You are away</span>'}</div><div class="res">${res}</div>`;
+
+  // barricades
+  const weak = Object.values(S.def).filter((d) => d.hp < 20);
+  let body = '';
   for (const [k, d] of Object.entries(S.def)) {
     const a = A.find((x) => (x.cmd.t === 'barricade' && x.cmd.p === k) || (k === 'fence' && x.cmd.t === 'repairfence'));
-    const label = d.hp >= d.max ? 'Full' : k === 'fence' ? 'Repair' : `+${(S.up.workbench ? 40 : 25) + 2 * (E.eff(S, 'carpentry') - 1)}`;
-    h += `<div class="defrow"><div class="bar wood${d.hp < 20 ? ' low' : ''}"><span>${esc(d.n)}</span><i><b style="width:${d.hp / d.max * 100}%"></b></i><em>${d.hp}/${d.max}</em></div>${inside && a ? btn(label, a.cmd, a.kind === 'muted' ? 'muted sm' : 'sm') : ''}</div>`;
+    const label = d.hp >= d.max ? 'Full' : k === 'fence' ? 'Fix' : `+${(S.up.workbench ? 40 : 25) + 2 * (E.eff(S, 'carpentry') - 1)}`;
+    body += `<div class="crow"><span>${esc(d.n)}</span>${mini(d.hp, d.max, d.hp < 20 ? 'var(--accent)' : 'var(--wood)')}${inside && a ? btn(label, a.cmd, a.kind === 'muted' ? 'muted sm' : 'sm') : '<span></span>'}</div>`;
   }
-  { const today = E.dayOf(S.t - 360), next = Math.ceil(today / 7) * 7 === today && E.isNight(S.t) ? today : Math.ceil((E.dayOf(S.t) + (E.isBlood(E.dayOf(S.t)) ? 0 : 0)) / 7) * 7;
-    h += `<p class="note">Barricade costs 2 planks and 1 nails. Attacks come every hour from 21:00. ${E.isBlood(E.dayOf(S.t)) && !E.isNight(S.t) ? '<b>Tonight is a Blood Moon: double the horde.</b>' : `Next Blood Moon: night ${next || 7}.`}</p>`; }
-  h += landOverview();
-  const groups = { tools: 'Tools', saw: 'Sawbench', cook: 'Wood stove', build: 'Build', craft: 'Craft at the workbench' };
-  if (inside) for (const [g, lab] of Object.entries(groups)) {
-    const l = A.filter((a) => a.group === g); if (!l.length) continue;
-    const can = l.filter((a) => a.kind !== 'muted'), cant = l.filter((a) => a.kind === 'muted');
-    h += `<h4>${lab}</h4>${can.length ? `<div class="acts">${can.map((a) => btn(esc(a.label), a.cmd)).join('')}</div>` : ''}`;
-    if (cant.length) h += `<details${can.length ? '' : ' open'}><summary>Not enough materials yet (${cant.length})</summary><div class="acts">${cant.map((a) => btn(esc(a.label), a.cmd, 'muted')).join('')}</div></details>`;
+  const today = E.dayOf(S.t), blood = E.isBlood(today) && !E.isNight(S.t), next = Math.ceil(today / 7) * 7;
+  body += `<p class="note">2 planks + 1 nails each. Attacks every hour from 21:00. ${blood ? '<b>Blood Moon tonight.</b>' : `Blood Moon: night ${next}.`}</p>`;
+  const defSum = ['door', 'front', 'back'].map((k) => S.def[k].hp).join(' · ');
+  h += sec('def', 'Barricades', `${weak.length ? '⚠ ' : ''}${defSum}${blood ? ' · Blood Moon' : ''}`, body, weak.length || blood);
+
+  // your land
+  const claims = Object.entries(S.claims || {});
+  if (claims.length) {
+    const here = E.onBase(S), F = E.FENCES; let need = 0; body = here ? '' : '<p class="note" style="margin-top:0">Go home to fix fences (anywhere on your land works).</p>';
+    for (const [k, cl] of claims) {
+      const [x, y] = k.split(',').map(Number), f = cl.fence; let acts = '';
+      if (!f) { need++; acts = btn('Fence', { t: 'fencebuild', x, y }, `sm${here && canAfford(F.wood.cost) ? '' : ' muted'}`, ` title="Wooden fence: ${costTxt(F.wood.cost)}"`); }
+      else { if (f.hp / f.max < 0.5) need++; if (f.hp < f.max) acts += btn('Fix', { t: 'fencefix', x, y }, `sm${here && canAfford(F[f.tier].fix) ? '' : ' muted'}`, ` title="Repair: ${costTxt(F[f.tier].fix)}"`); if (f.tier === 'wood') acts += btn('Stone', { t: 'fencebuild', x, y }, `sm${here && canAfford(F.stone.cost) ? '' : ' muted'}`, ` title="Stone wall: ${costTxt(F.stone.cost)}"`); }
+      body += `<div class="crow land"><span>${esc(LAND_NAME[cl.use] || cl.use)}<small>${esc(E.where(x, y).replace(' of the cabin', ''))}</small></span>${f ? mini(f.hp, f.max, fcol(f)) : '<span class="nofence">no fence</span>'}<span class="cbtns">${acts}</span></div>`;
+    }
+    body += `<p class="note">Fix: ${costTxt(F.wood.fix)} (wood) or ${costTxt(F.stone.fix)} (stone). Fence: ${costTxt(F.wood.cost)}. Stone wall: ${costTxt(F.stone.cost)}.</p>`;
+    h += sec('land', 'Your land', `${claims.length} ${claims.length === 1 ? 'plot' : 'plots'}${need ? ` · ${need} need${need === 1 ? 's' : ''} work` : ' · all fenced'}`, body, need);
   }
-  const built = Object.keys(S.up); if (built.length) h += `<p class="note">Built: ${built.map((k) => E.UPGRADES[k].n.toLowerCase()).join(', ')}.</p>`;
+
+  // workshop: tools, sawbench, stove, workbench crafting
+  if (inside) {
+    const ws = A.filter((a) => ['tools', 'saw', 'cook', 'craft'].includes(a.group));
+    if (ws.length) {
+      const ready = ws.filter((a) => a.kind !== 'muted').length;
+      body = `<div class="crows">${ws.map((a) => { const [n, cost] = a.label.split(' · '); return `<div class="crow"><span>${esc(n)}${cost ? `<small>${esc(cost)}</small>` : ''}</span>${btn(a.group === 'saw' ? 'Saw' : a.group === 'cook' ? 'Cook' : a.group === 'tools' ? 'Repair' : 'Make', a.cmd, a.kind === 'muted' ? 'muted sm' : 'sm')}</div>`; }).join('')}</div>`;
+      h += sec('ws', 'Workshop', `${ready} ready${ws.length > ready ? ` · ${ws.length - ready} short on materials` : ''}`, body);
+    }
+    const bl = A.filter((a) => a.group === 'build');
+    if (bl.length) {
+      const ready = bl.filter((a) => a.kind !== 'muted').length;
+      body = `<div class="crows">${bl.map((a) => { const [n, cost] = a.label.split(' · '); const U = E.UPGRADES[a.cmd.id]; return `<div class="crow"><span>${esc(n)}<small>${esc(cost || '')}${U ? ' · ' + esc(U.d) : ''}</small></span>${btn('Build', a.cmd, a.kind === 'muted' ? 'muted sm' : 'sm')}</div>`; }).join('')}</div>`;
+      const built = Object.keys(S.up); if (built.length) body += `<p class="note">Built: ${built.map((k) => E.UPGRADES[k].n.toLowerCase()).join(', ')}.</p>`;
+      h += sec('build', 'Build', `${ready} affordable · ${bl.length - ready} more`, body);
+    }
+  }
+
   // stash
-  h += `<div class="boxhead"><h3>Cabin stash</h3></div>`;
-  h += S.stash.length ? `<div class="rows">${S.stash.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${inside && ['food', 'med'].includes(E.ITEMS[i.id].k) ? btn(E.ITEMS[i.id].en ? 'Drink' : E.ITEMS[i.id].k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</div>`).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
+  const items = S.stash.reduce((a, i) => a + i.n, 0);
+  body = S.stash.length ? `<div class="crows">${S.stash.map((i) => { const it = E.ITEMS[i.id]; return `<div class="crow"><span>${esc(it.n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${it.w * i.n} kg</small></span><span class="cbtns">${inside && ['food', 'med'].includes(it.k) ? btn(it.en ? 'Drink' : it.k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</span></div>`; }).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
+  h += sec('stash', 'Stash', `${items} ${items === 1 ? 'item' : 'items'} · pantry ${pu}/${pc}`, body, pu >= pc);
   $('cabin').innerHTML = h;
 }
 
-// --- land overview: all your land and its fences, with repair/build buttons (work from anywhere on your land)
-const costTxt = (cost) => Object.entries(cost).map(([id, n]) => `${n} ${E.ITEMS[id].n.toLowerCase()}`).join(', ');
-const canAfford = (cost) => Object.entries(cost).every(([id, n]) => cnt(id) >= n);
-const LAND_NAME = { wild: 'Claimed, not cleared', cleared: 'Cleared field', farm: 'Potato farm', orchard: 'Apple orchard', storage: 'Food storage' };
-function landOverview() {
-  const claims = Object.entries(S.claims || {}); if (!claims.length && !S.def.fence) return '';
-  const here = E.onBase(S), F = E.FENCES;
-  const fenceBar = (f) => { const p = f.hp / f.max, col = p > 0.75 ? '#3f9a4b' : p >= 0.5 ? '#d9a514' : '#d63c23'; return `<div class="bar"><span>${f.tier === 'stone' ? 'Stone wall' : 'Wood fence'}</span><i><b style="width:${p * 100}%;background:${col}"></b></i><em>${f.hp}/${f.max}</em></div>`; };
-  let h = `<h4>Your land</h4>${here ? '' : '<p class="note" style="margin-top:0">Go home to repair or build fences (anywhere on your own land works).</p>'}<div class="landlist">`;
-  if (S.def.fence) { const f = S.def.fence, fc = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 };
-    h += `<div class="landrow"><div><strong>Cabin</strong><small>Around the cabin</small></div>${fenceBar({ ...f, tier: f.tier || 'wood' })}${f.hp < f.max ? btn(`Repair · ${costTxt(fc)}`, { t: 'repairfence' }, `sm${here && canAfford(fc) ? '' : ' muted'}`) : ''}</div>`; }
-  for (const [k, cl] of claims) {
-    const [x, y] = k.split(',').map(Number), f = cl.fence;
-    let acts = '';
-    if (!f) acts = btn(`Build wood fence · ${costTxt(F.wood.cost)}`, { t: 'fencebuild', x, y }, `sm${here && canAfford(F.wood.cost) ? '' : ' muted'}`);
-    else { if (f.hp < f.max) acts += btn(`Repair · ${costTxt(F[f.tier].fix)}`, { t: 'fencefix', x, y }, `sm${here && canAfford(F[f.tier].fix) ? '' : ' muted'}`); if (f.tier === 'wood') acts += btn(`Stone wall · ${costTxt(F.stone.cost)}`, { t: 'fencebuild', x, y }, `sm${here && canAfford(F.stone.cost) ? '' : ' muted'}`); }
-    h += `<div class="landrow"><div><strong>${esc(LAND_NAME[cl.use] || cl.use)}</strong><small>${esc(E.where(x, y))}</small></div>${f ? fenceBar(f) : '<p class="nofence">No fence: crops get trampled, storage gets raided</p>'}<div class="landbtns">${acts}</div></div>`;
-  }
-  return h + '</div>';
-}
 // --- bag tab: you, skills, grouped bag with tap-for-options
 // what each skill level actually does (same formulas as the engine)
 let skillHelp = false;
@@ -1895,6 +1930,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.7.1', 'Tidier Cabin tab: barricades, land, workshop, build and stash are foldable sections with a one-line summary, and every row is compact with small buttons.'],
   ['0.7', 'Energy drains more slowly, and energy drinks turn up in kitchens, gas stations and the camp mess hall. The cabin pantry holds 40 food; build a food storage on claimed land for +150 (fence it, or it gets raided). Land overview in the Cabin tab: see and repair all your fences from anywhere on your land.'],
   ['0.6.1', 'Fix: Sneak past was always refused ("Not now. Something is trying to kill you"). It works now.'],
   ['0.6', 'The log has its own tab on phones; Map and Cabin show what your last action did. The bottom bar is only for walking: search rooms from Here. Up to 3 characters, each with its own mode, woods and cabin (for example a Scavenger and a Hardcore run side by side). Your existing run becomes character 1.'],
