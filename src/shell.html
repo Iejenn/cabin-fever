@@ -242,6 +242,7 @@ details .acts{margin-top:4px}
 .map .town{background:light-dark(#c9bfae,#3a3632)}
 .map svg.rd.dirt{color:light-dark(#a88760,#7a6146)}
 .map .b{color:var(--accent)}
+.map .site{font:700 12px 'IBM Plex Sans',sans-serif;color:var(--wood);border:2px dashed var(--wood);border-radius:4px;padding:1px 3px}
 .map .post::before{content:'⚑';position:absolute;top:1px;right:3px;font-size:11px;line-height:1;color:#ffd23f;text-shadow:0 0 2px #000}
 .map button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .tileinfo{margin:10px 0 0;font-size:15px}
@@ -728,8 +729,8 @@ function renderDock(A) {
   } else if (L.hole) {
     // holed up in a shelter: same sleep choices as the cabin, plus leave
     const sh = S.world[E.key(L.x, L.y)].sh, dawn = E.untilDawn(S.t);
-    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn('Leave', { t: 'leavehole' });
-    info = `<span class="${sh.hp < 20 ? 'warn' : ''}">Holed up · barricade ${sh.hp}/${sh.max}</span><span>${night ? 'Night' : `Dark in ${fmt(ud)}`}</span>`;
+    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn(S.world[E.key(L.x, L.y)].cabin ? 'Outside' : 'Leave', { t: 'leavehole' });
+    info = `<span class="${sh.hp < 20 ? 'warn' : ''}">${S.world[E.key(L.x, L.y)].cabin ? 'Your cabin' : 'Holed up'} · barricade ${sh.hp}/${sh.max}</span><span>${night ? 'Night' : `Dark in ${fmt(ud)}`}</span>`;
   } else {
     const d = Math.abs(L.x) + Math.abs(L.y), hp_ = E.pathTo(S, 0, 0), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = !L.x && !L.y;
     const late = !night && mins + 20 > ud;
@@ -913,9 +914,9 @@ function renderMap() {
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => base(x + ddx, y + ddy) ? `border-${side}-color:transparent;border-${side}-width:0` : `border-${side}:${line}`).join(';');
     }
     // open meadow gets a soft green tint instead of an icon, so the places stand out
-    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : T.village ? 'k town' : 'k') : '', wk && wk.body ? 'b' : '', wk && wk.post ? 'post' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
+    const cls = [wk ? (!x && !y || wk.cabin ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : T.village ? 'k town' : 'k') : '', wk && wk.body ? 'b' : '', wk && wk.post && !wk.cabin ? 'post' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (wk && wk.post ? ', your outpost' : '') + (wk && wk.body ? ', your dropped bag' : '') + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? ICON.bag : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
+    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (wk && wk.cabin ? ', your cabin' : wk && wk.site ? `, your cabin, step ${wk.site} of 3 built` : wk && wk.post ? ', your outpost' : '') + (wk && wk.body ? ', your dropped bag' : '') + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.cabin ? HOUSE : wk.site ? `<span class="site">${wk.site}/3</span>` : wk.body ? ICON.bag : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
   // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
   // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
@@ -950,7 +951,7 @@ const LEGEND = [
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['crate', 'Food storage: +150 pantry space'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
-  ['Other', ''], ['bag', 'Your dropped bag'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
+  ['Other', ''], ['bag', 'Your dropped bag'], ['house', 'Your own cabin (or Walt\'s at the centre)'], ['1/3', 'Cabin being built: steps done'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
 $('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : g === 'adj' ? ' class="ladj"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, vhouse: placeIcon('house'), bag: ICON.bag, me: '<span class="lgme"></span>', adj: '', dirt: '<svg viewBox="0 0 24 24" fill="none" stroke="#a88760" stroke-width="4" aria-hidden="true"><path d="M-2 12h28"/></svg>', road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
@@ -1004,6 +1005,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.9', 'Build your own cabin: a fixed base for exploring further out. Pick open ground, forest or a searched-out place at least 6 blocks from Walt\'s, and build it in 3 steps of 2 hours (foundation, walls, roof): 28 planks, 14 nails and 4 scrap in total. Materials you drop on the spot count, so you can bring them over several trips. Your cabin has a stash, a barricade up to 250, and you can go in any time. Up to 2. Outposts stay the quick, temporary option.'],
   ['0.8.1', 'Night attacks only hit the place where you spend the night. Holed up in a shelter or outpost, your cabin, fences and crops are left alone. Out in the open, nothing gets attacked, but the woods are full of them.'],
   ['0.8', 'The woods got a real layout: villages and small towns at road crossings (each shop at most once per village), dirt tracks leading off the road to farms and homesteads, and much more open meadow. New: houses with up to 9 rooms; big rooms like a garage or basement take a few searches (33%, 66%, done). Search everything searches a whole place in one tap and stops if something happens. Loot gets better further out: tools, weapons and first aid kits only turn up 5+ blocks from the cabin, and every 8 blocks gives an extra item per search. Outposts: turn a shelter into an outpost (4 planks, 2 nails) to get a stronger barricade, a stash, and a place you can hole up any time (max 3). Map: a yellow ring shows where you are, lighter squares are one step away, forests have a texture instead of an outline, your dropped bag shows as a bag. Your map starts fresh after this update; your cabin, land, stash and skills stay.'],
   ['0.7.3', 'Finding the bike is clearer: a big pop-up when you find it, a green bike icon at the top, a note in the Bag tab saying what it does, and "by bike" in the bottom bar.'],

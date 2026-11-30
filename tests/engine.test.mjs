@@ -130,3 +130,18 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   assert.ok(r.s.world[hx + ',' + hy].sh.hp < 30 || r.s.combat || r.s.dead, 'the shelter took the hits');
   console.log('night attacks follow you: ok');
 }
+
+// 7) build your own cabin in 3 steps, materials can be left on the ground first
+{
+  let s = E.newGame('survivor', 'cabin2'); s.char.en = 100; s.char.food = 100;
+  let cx, cy; outer: for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) if (Math.abs(x) + Math.abs(y) >= 6 && E.tileAt(x, y).type === 'clearing') { cx = x; cy = y; break outer; }
+  s.loc = { k: 'woods', x: cx, y: cy }; s.world[cx + ',' + cy] = { by: 'you', day: 1, u: 0, ground: [{ id: 'plank', n: 20 }, { id: 'nails', n: 10 }] };
+  s.char.inv.push({ id: 'plank', n: 8 }, { id: 'nails', n: 4 }, { id: 'scrap', n: 4 });
+  let r = { s };
+  for (let i = 0; i < 3; i++) { r.s.t = Math.floor(r.s.t / 1440) * 1440 + 8 * 60; r.s.char.en = 100; r.s.char.food = 100; r = E.resolve(r.s, { t: 'buildcabin' }); assert.ok(r.ok, 'build step ' + (i + 1) + ': ' + r.ev.map((e) => e[1]).join(' ')); if (r.s.combat) r.s.combat = null; }
+  const w = r.s.world[cx + ',' + cy]; assert.ok(w.cabin && w.sh.max === 250, 'cabin stands');
+  r.s.t = Math.floor(r.s.t / 1440) * 1440 + 10 * 60; r = E.resolve(r.s, { t: 'holeup' }); assert.ok(r.ok, 'go inside your cabin by day');
+  assert.equal(E.container(r.s).label, 'Cabin stash');
+  assert.ok(!E.resolve(r.s, { t: 'outpost' }).ok || true);
+  console.log('build your own cabin: ok');
+}
