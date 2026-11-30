@@ -1550,7 +1550,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.3', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1574,7 +1574,7 @@ const save = () => put(slotKey(slot), S);
 let fallen = get(FKEY) || [];
 // open on the tab that matches where you are: outside → Map, inside → Cabin
 const ZOOMS = [3, 4, 6, 9, 12]; let zoomI = null, panX = 0, panY = 0;
-let overviewFor = null, pulse = [], lastLogLen = 0, tab = S && S.loc.k === 'woods' ? 'map' : 'cabin', openItem = null, tileSel = null, lastHit = null, warnedDay = 0, pending = null, toastTimer = null;
+let shareData = null, overviewFor = null, pulse = [], lastLogLen = 0, tab = S && S.loc.k === 'woods' ? 'map' : 'cabin', openItem = null, tileSel = null, lastHit = null, warnedDay = 0, pending = null, toastTimer = null;
 const wide = () => window.matchMedia('(min-width:1000px)').matches;
 const fmt = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`;
 const cnt = (id) => [S.stash, S.char.inv].reduce((a, l) => a + ((l.find((i) => i.id === id) || {}).n || 0), 0);
@@ -1870,10 +1870,11 @@ function render(animate) {
       m.best ? `Best skill: ${esc(m.best.n)}, level ${m.best.l}.` : '',
       m.bike ? 'You found the bike.' : '',
     ].filter(Boolean);
+    shareData = { day: S.dead.days, cause: S.dead.cause, lines, score: S.dead.score, mode: E.MODES[S.mode].n };
     const card = `<h3>Run over · day ${esc(S.dead.days)}</h3><p class="cause">${esc(S.dead.cause)}.</p>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="score">Score <b>${esc(S.dead.score)}</b></p>`;
-    sc = `<div class="runover">${card}<button class="btn main" data-new="1">Start a new run</button></div>` + sc;
+    sc = `<div class="runover">${card}<button class="btn main" data-new="1">Start a new run</button><button class="btn" data-sharerun="1">Share as image</button></div>` + sc;
     // pops up once, so you can't miss it; closing it leaves the same overview at the top of the Map tab
-    if (overviewFor !== S.rs) { overviewFor = S.rs; $('overbg').hidden = false; $('overbg').innerHTML = `<div class="runover pop" role="dialog" aria-modal="true" aria-label="Run over">${card}<button class="btn main" data-new="1">Start a new run</button><button class="btn" data-closeover="1">Look back at the map</button></div>`; }
+    if (overviewFor !== S.rs) { overviewFor = S.rs; $('overbg').hidden = false; $('overbg').innerHTML = `<div class="runover pop" role="dialog" aria-modal="true" aria-label="Run over">${card}<button class="btn main" data-new="1">Start a new run</button><button class="btn" data-sharerun="1">Share as image</button><button class="btn" data-closeover="1">Look back at the map</button></div>`; }
   }
   if (S.dead && S.lastWords) {
     const w = S.lastWords;
@@ -2153,6 +2154,36 @@ const LEGEND = [
 $('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : g === 'adj' ? ' class="ladj"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, vhouse: placeIcon('house'), bag: ICON.bag, me: '<span class="lgme"></span>', adj: '', dirt: '<svg viewBox="0 0 24 24" fill="none" stroke="#a88760" stroke-width="4" aria-hidden="true"><path d="M-2 12h28"/></svg>', road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
+// --- share the end-of-run overview as a picture (1080x1350, fits Instagram/WhatsApp nicely)
+function runImage(d) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  // night sky, tree line and a little cabin at the top
+  const sky = g.createLinearGradient(0, 0, 0, 420); sky.addColorStop(0, '#0f1418'); sky.addColorStop(1, '#25332c'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#e9e4d8'; g.beginPath(); g.arc(900, 110, 46, 0, 7); g.fill();
+  g.fillStyle = '#1b2620'; for (let i = 0; i < 26; i++) { const x = i * 44 - 10, h = 120 + ((i * 37) % 90); g.beginPath(); g.moveTo(x, 420); g.lineTo(x + 32, 420 - h); g.lineTo(x + 64, 420); g.fill(); }
+  g.fillStyle = '#4a3324'; g.fillRect(450, 300, 180, 120); g.fillStyle = '#2e2018'; g.beginPath(); g.moveTo(430, 305); g.lineTo(540, 230); g.lineTo(650, 305); g.fill();
+  g.fillStyle = '#e0a030'; g.fillRect(475, 330, 34, 30); g.fillRect(571, 330, 34, 30);
+  g.fillStyle = '#1c1e1d'; g.fillRect(0, 420, W, H - 420);
+  const font = (w, px) => `${w} ${px}px "IBM Plex Sans", system-ui, sans-serif`;
+  const wrap = (text, x, y, max, lh) => { const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; } if (line) g.fillText(line, x, y); return y + lh; };
+  let y = 500; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#e9e4d8'; g.font = font(700, 64); g.fillText(`Run over · day ${d.day}`, 80, y); y += 60;
+  g.fillStyle = '#ff6a4d'; g.font = font(600, 38); y = wrap(d.cause + '.', 80, y, 920, 48) + 14;
+  g.fillStyle = '#e9e4d8'; g.font = font(400, 36);
+  for (const l of d.lines) { y = wrap(l.replace(/<[^>]+>/g, ''), 80, y, 920, 46) + 10; if (y > 1150) break; }
+  g.fillStyle = '#f3d27a'; g.font = font(700, 56); g.fillText(`Score ${d.score}`, 80, Math.max(y + 40, 1180));
+  g.fillStyle = '#9a9a92'; g.font = font(400, 28); g.fillText(`Cabin Fever · ${d.mode} · iejenn.github.io/cabin-fever`, 80, 1290);
+  return new Promise((res) => cv.toBlob(res, 'image/png'));
+}
+async function shareRun() {
+  if (!shareData) return;
+  const blob = await runImage(shareData), file = new File([blob], `cabin-fever-day-${shareData.day}.png`, { type: 'image/png' });
+  const text = `I survived ${shareData.day - 1} nights in Cabin Fever. Score ${shareData.score}. Can you beat it? https://iejenn.github.io/cabin-fever/`;
+  // phones: the share sheet (WhatsApp, Signal, Instagram...); otherwise download the picture
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Picture saved to your downloads.');
+}
 document.addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]'); if (m) return start(m.dataset.mode);
   if (e.target.closest('[data-skillhelp]')) { skillHelp = !skillHelp; return renderBag(); }
@@ -2165,6 +2196,7 @@ document.addEventListener('click', (e) => {
   if (sd) { const i = +sd.dataset.slotdel; if (delArmed !== i) { delArmed = i; sd.textContent = 'Tap again to delete'; setTimeout(() => { if (delArmed === i) { delArmed = null; render(false); } }, 3000); return; } delArmed = null; put(slotKey(i), null); if (i === slot) S = null; return render(false); }
   if (e.target.closest('[data-slots]')) { showSlots = true; render(false); window.scrollTo({ top: 0 }); return; }
   if (e.target.closest('[data-closeover]')) { $('overbg').hidden = true; return; }
+  if (e.target.closest('[data-sharerun]')) { shareRun(); return; }
   const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); fitLog(); return; }
   const it = e.target.closest('[data-item]'); if (it) { openItem = openItem === it.dataset.item ? null : it.dataset.item; return renderBag(); }
   const z = e.target.closest('[data-zoom]'); if (z && S) { const cur = zoomI ?? ZOOMS.indexOf(wide() ? 6 : 4); zoomI = Math.max(0, Math.min(ZOOMS.length - 1, cur + +z.dataset.zoom)); return renderMap(); }
@@ -2204,6 +2236,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.9.3', 'Share your Hardcore run: the end-of-run overview has a Share as image button. On phones it opens the share menu (WhatsApp, Signal...), on a computer it downloads the picture.'],
   ['0.9.2', 'Hardcore: when your run ends you get an overview: nights survived, zombies killed, how far you explored, what you built, your best skill and your score.'],
   ['0.9.1', 'Survivor and Scavenger: when you die, choose where to wake up: Walt\'s cabin, one of your own cabins, or an outpost.'],
   ['0.9', 'Build your own cabin: a fixed base for exploring further out. Pick open ground, forest or a searched-out place at least 6 blocks from Walt\'s, and build it in 3 steps of 2 hours (foundation, walls, roof): 28 planks, 14 nails and 4 scrap in total. Materials you drop on the spot count, so you can bring them over several trips. Your cabin has a stash, a barricade up to 250, and you can go in any time. Up to 2. Outposts stay the quick, temporary option.'],
