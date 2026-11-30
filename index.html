@@ -924,13 +924,13 @@ const Engine = (() => {
     }
     if (s.mode === 'survivor') { for (const k in c.sk) c.sk[k] = Math.floor((c.sk[k] || 0) * 0.9); ev.push(['bad', 'You lose 10% of your experience in every skill.']); }
     s.dead = { cause, final: s.mode === 'hardcore', score: score(s), days: dayOf(s.t) };
-    if (s.dead.final) {
-      // the end-of-run overview (Hardcore): what this life added up to
+    {
+      // the overview shown on every death: what this run (or life) added up to so far
       const st = s.stats || {}, day = dayOf(s.t);
       const best = Object.entries(c.sk).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
       s.dead.sum = { nights: day - 1, blood: Math.floor((day - 1) / 7), zkills: st.zkills || 0, kills: c.kills, places: Object.keys(s.world).length - 1, far: st.far || 0, searched: st.searched || 0, chopped: st.chopped || 0,
         built: Object.keys(s.up).map((k) => UPGRADES[k].n), cabins: Object.values(s.world).filter((w) => w.cabin).length, outposts: Object.values(s.world).filter((w) => w.post && !w.cabin).length, land: Object.keys(s.claims || {}).length,
-        best: best && best[1] ? { n: SKILLS[best[0]].n, l: lvl(best[1]) } : null, bike: !!(c.bike || s.bikeOut) };
+        best: best && best[1] ? { n: SKILLS[best[0]].n, l: lvl(best[1]) } : null, bike: !!(c.bike || s.bikeOut), deaths: s.deaths };
     }
   }
 
@@ -1550,7 +1550,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.3', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.4', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1858,8 +1858,8 @@ function render(animate) {
   if (S.loc.k === 'cabin' && !S.combat && !S.dead) sc += `<p class="note">Barricading, building, cooking and your stash are on the Cabin tab.</p>${wide() ? '' : '<button class="btn" data-tabbtn="cabin">Open the Cabin tab</button>'}`;
   const box = E.container(S);
   if (box && !box.own && !S.combat) sc += `<div class="boxhead"><h3>${esc(box.label)}</h3>${box.list.length > 1 ? btn('Take all', { t: 'takeall' }, 'sm') : ''}</div><div class="rows">${box.list.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${btn('Take', { t: 'take', id: i.id }, 'sm')}</div>`).join('')}</div>`;
-  // Hardcore: a short overview of the whole run
-  if (S.dead && S.dead.final && S.dead.sum) {
+  // every death: a short overview of the run so far (Hardcore: the whole run)
+  if (S.dead && S.dead.sum) {
     const m = S.dead.sum, pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const lines = [
       `You survived <b>${pl(m.nights, 'night', 'nights')}</b>${m.blood ? `, including ${pl(m.blood, 'Blood Moon', 'Blood Moons')}` : ''}.`,
@@ -1869,12 +1869,17 @@ function render(animate) {
       m.built.length || m.cabins || m.land ? `You built ${[m.built.length ? m.built.join(', ').toLowerCase() : '', m.cabins ? pl(m.cabins, 'cabin of your own', 'cabins of your own') : '', m.land ? pl(m.land, 'plot of land', 'plots of land') : ''].filter(Boolean).join(', ')}.` : 'You never got round to building anything. Walt would understand.',
       m.best ? `Best skill: ${esc(m.best.n)}, level ${m.best.l}.` : '',
       m.bike ? 'You found the bike.' : '',
+      !S.dead.final && m.deaths ? `Deaths so far: <b>${m.deaths}</b>.` : '',
+      S.mode === 'survivor' && !S.dead.final ? `Your bag stays where you died (${esc((S.lastWords || {}).where || 'out there')}) and every skill lost 10% experience.` : '',
     ].filter(Boolean);
-    shareData = { day: S.dead.days, cause: S.dead.cause, lines, score: S.dead.score, mode: E.MODES[S.mode].n };
-    const card = `<h3>Run over · day ${esc(S.dead.days)}</h3><p class="cause">${esc(S.dead.cause)}.</p>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="score">Score <b>${esc(S.dead.score)}</b></p>`;
-    sc = `<div class="runover">${card}<button class="btn main" data-new="1">Start a new run</button><button class="btn" data-sharerun="1">Share as image</button></div>` + sc;
+    const title = S.dead.final ? `Run over · day ${S.dead.days}` : `You died · day ${S.dead.days}`;
+    shareData = { day: S.dead.days, cause: S.dead.cause, lines, score: S.dead.score, mode: E.MODES[S.mode].n, title, deaths: S.dead.final ? 0 : m.deaths };
+    const card = `<h3>${esc(title)}</h3><p class="cause">${esc(S.dead.cause)}.</p>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="score">Score <b>${esc(S.dead.score)}</b></p>`;
+    const wake = E.actions(S).filter((a) => a.cmd.t === 'respawn').map((a) => btn(esc(a.label), a.cmd, a.cmd.at ? '' : 'main')).join('');
+    const next = S.dead.final ? '<button class="btn main" data-new="1">Start a new run</button>' : `<p class="note" style="margin:10px 0 0">Wake up where?</p>${wake}`;
+    sc = `<div class="runover">${card}${next}<button class="btn" data-sharerun="1">Share as image</button></div>` + sc;
     // pops up once, so you can't miss it; closing it leaves the same overview at the top of the Map tab
-    if (overviewFor !== S.rs) { overviewFor = S.rs; $('overbg').hidden = false; $('overbg').innerHTML = `<div class="runover pop" role="dialog" aria-modal="true" aria-label="Run over">${card}<button class="btn main" data-new="1">Start a new run</button><button class="btn" data-sharerun="1">Share as image</button><button class="btn" data-closeover="1">Look back at the map</button></div>`; }
+    if (overviewFor !== S.rs + ':' + S.deaths) { overviewFor = S.rs + ':' + S.deaths; $('overbg').hidden = false; $('overbg').innerHTML = `<div class="runover pop" role="dialog" aria-modal="true" aria-label="Run over">${card}${next}<button class="btn" data-sharerun="1">Share as image</button><button class="btn" data-closeover="1">Look back at the map</button></div>`; }
   }
   if (S.dead && S.lastWords) {
     const w = S.lastWords;
@@ -2167,7 +2172,7 @@ function runImage(d) {
   const font = (w, px) => `${w} ${px}px "IBM Plex Sans", system-ui, sans-serif`;
   const wrap = (text, x, y, max, lh) => { const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; } if (line) g.fillText(line, x, y); return y + lh; };
   let y = 500; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#e9e4d8'; g.font = font(700, 64); g.fillText(`Run over · day ${d.day}`, 80, y); y += 60;
+  g.fillStyle = '#e9e4d8'; g.font = font(700, 64); g.fillText(d.title || `Run over · day ${d.day}`, 80, y); y += 60;
   g.fillStyle = '#ff6a4d'; g.font = font(600, 38); y = wrap(d.cause + '.', 80, y, 920, 48) + 14;
   g.fillStyle = '#e9e4d8'; g.font = font(400, 36);
   for (const l of d.lines) { y = wrap(l.replace(/<[^>]+>/g, ''), 80, y, 920, 46) + 10; if (y > 1150) break; }
@@ -2178,7 +2183,7 @@ function runImage(d) {
 async function shareRun() {
   if (!shareData) return;
   const blob = await runImage(shareData), file = new File([blob], `cabin-fever-day-${shareData.day}.png`, { type: 'image/png' });
-  const text = `I survived ${shareData.day - 1} nights in Cabin Fever. Score ${shareData.score}. Can you beat it? https://iejenn.github.io/cabin-fever/`;
+  const text = `I survived ${shareData.day - 1} nights in Cabin Fever${shareData.deaths ? ` (and died ${shareData.deaths} ${shareData.deaths === 1 ? 'time' : 'times'})` : ''}. Score ${shareData.score}. Can you beat it? https://iejenn.github.io/cabin-fever/`;
   // phones: the share sheet (WhatsApp, Signal, Instagram...); otherwise download the picture
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -2207,7 +2212,7 @@ document.addEventListener('click', (e) => {
     if (L.k === 'woods' && !L.hole && !S.dead && !S.combat && Math.abs(x - L.x) + Math.abs(y - L.y) === 1) { tileSel = null; return ask({ t: 'move', dir: y > L.y ? 'n' : y < L.y ? 's' : x > L.x ? 'e' : 'w' }); }
     tileSel = [x, y]; return renderMap();
   }
-  const b = e.target.closest('[data-cmd]'); if (b && S) { tileSel = null; ask(JSON.parse(b.dataset.cmd)); }
+  const b = e.target.closest('[data-cmd]'); if (b && S) { if (b.closest('#overbg')) $('overbg').hidden = true; tileSel = null; ask(JSON.parse(b.dataset.cmd)); }
 });
 document.addEventListener('keydown', (e) => {
   if (!$('sheetbg').hidden) { if (e.key === 'Escape') $('sheetno').click(); return; }
@@ -2236,6 +2241,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.9.4', 'Every death now shows the overview, not just Hardcore: nights survived, kills, how far you got, plus your total deaths so far in Scavenger and Survivor. Pick where to wake up right from the overview, or share it as a picture.'],
   ['0.9.3', 'Share your Hardcore run: the end-of-run overview has a Share as image button. On phones it opens the share menu (WhatsApp, Signal...), on a computer it downloads the picture.'],
   ['0.9.2', 'Hardcore: when your run ends you get an overview: nights survived, zombies killed, how far you explored, what you built, your best skill and your score.'],
   ['0.9.1', 'Survivor and Scavenger: when you die, choose where to wake up: Walt\'s cabin, one of your own cabins, or an outpost.'],

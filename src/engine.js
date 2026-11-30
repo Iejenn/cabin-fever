@@ -541,13 +541,13 @@ const Engine = (() => {
     }
     if (s.mode === 'survivor') { for (const k in c.sk) c.sk[k] = Math.floor((c.sk[k] || 0) * 0.9); ev.push(['bad', 'You lose 10% of your experience in every skill.']); }
     s.dead = { cause, final: s.mode === 'hardcore', score: score(s), days: dayOf(s.t) };
-    if (s.dead.final) {
-      // the end-of-run overview (Hardcore): what this life added up to
+    {
+      // the overview shown on every death: what this run (or life) added up to so far
       const st = s.stats || {}, day = dayOf(s.t);
       const best = Object.entries(c.sk).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
       s.dead.sum = { nights: day - 1, blood: Math.floor((day - 1) / 7), zkills: st.zkills || 0, kills: c.kills, places: Object.keys(s.world).length - 1, far: st.far || 0, searched: st.searched || 0, chopped: st.chopped || 0,
         built: Object.keys(s.up).map((k) => UPGRADES[k].n), cabins: Object.values(s.world).filter((w) => w.cabin).length, outposts: Object.values(s.world).filter((w) => w.post && !w.cabin).length, land: Object.keys(s.claims || {}).length,
-        best: best && best[1] ? { n: SKILLS[best[0]].n, l: lvl(best[1]) } : null, bike: !!(c.bike || s.bikeOut) };
+        best: best && best[1] ? { n: SKILLS[best[0]].n, l: lvl(best[1]) } : null, bike: !!(c.bike || s.bikeOut), deaths: s.deaths };
     }
   }
 
@@ -1167,5 +1167,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.3', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.4', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
