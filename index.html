@@ -205,7 +205,7 @@ details .acts{margin-top:4px}
 .boxhead h3{margin:0}
 
 /* map */
-.map{display:grid;grid-template-columns:repeat(var(--cols,9),minmax(0,1fr));gap:0;max-width:400px}
+.map{display:grid;grid-template-columns:repeat(var(--cols,9),minmax(0,1fr));gap:0;max-width:400px;justify-content:center;margin-inline:auto}
 .map button{aspect-ratio:1;display:grid;place-items:center;border-radius:3px;border:2px solid transparent;background-clip:padding-box;font:500 14px "IBM Plex Mono",monospace;background:var(--bg);color:var(--mute);border:0;padding:0;cursor:pointer}
 .map .k{background:var(--line);color:var(--ink)}
 .map .h{background:var(--wood);color:#fff}
@@ -1920,7 +1920,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.1.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.1.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -2579,6 +2579,8 @@ function renderMap() {
   const L = S.loc, out = L.k === 'woods', px = out ? L.x : 0, py = out ? L.y : 0; let m = '';
   // zoom: how many squares around the centre; pan: shift the centre away from you
   const R = ZOOMS[zoomI] ?? (wide() ? 6 : 4), cx = px + panX, cy = py + panY; $('map').style.setProperty('--cols', 2 * R + 1);
+  // whole-pixel squares: fractional sizes left thin seams between rows (visible across lakes and forests)
+  { const m = $('map'), avail = Math.min(400, (m.parentElement || m).clientWidth || 400), cell = Math.max(8, Math.floor(avail / (2 * R + 1))); m.style.gridTemplateColumns = `repeat(${2 * R + 1}, ${cell}px)`; m.style.gridAutoRows = `${cell}px`; }
   $('mapbar').innerHTML = `<button class="btn sm" data-zoom="-1" aria-label="Zoom in" ${zoomI === 0 ? 'disabled' : ''}>+</button><button class="btn sm" data-zoom="1" aria-label="Zoom out" ${zoomI === ZOOMS.length - 1 ? 'disabled' : ''}>−</button><span class="gap"></span>${[['w', '←', -1, 0], ['n', '↑', 0, 1], ['s', '↓', 0, -1], ['e', '→', 1, 0]].map(([d, ch, ddx, ddy]) => `<button class="btn sm" data-pan="${ddx},${ddy}" aria-label="Look ${({ w: 'west', n: 'north', s: 'south', e: 'east' })[d]}">${ch}</button>`).join('')}<button class="btn sm" data-pan="0,0" ${panX || panY ? '' : 'disabled'}>Me</button>`;
   const smallTree = forestSmallTrees(cx, cy, R);
   for (let dy = R; dy >= -R; dy--) for (let dx = -R; dx <= R; dx++) {
@@ -2734,6 +2736,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.1.1', 'Map: no more thin lines between rows across lakes and forests, and the map is centred.'],
   ['1.1', 'Keep watch: at night, instead of sleeping, stay up an hour at a time. When they come you choose: brace (half damage), patch as they push (plank and nails, a quarter of the damage, +10), or fight them off through the gap. Strangers: from about day 8 people knock while you are home. Help them, trade, or ask them to join (you need beds). Guards, farmers, scavengers and handymen live at Walt\'s cabin and eat 1 food a day. World events: you hear a crash, gunshots or smoke, and it is marked on your map for a day or two; notes found while searching point to hidden stashes. New cabin upgrades: bunk beds, bunk room, root cellar (+30 pantry), smokehouse, rain barrel (+1 harvest), tin-can alarm (wakes you before a barricade breaks). The cabin picture shows what you have built, snow and fire. And sound: tap the speaker at the top.'],
   ['1.0', 'You always see the squares next to you: they show up striped on the map before you visit, and you can travel over them. The car: some abandoned cars can be fixed (car battery & plugs from garages and gas stations, plus 3 scrap). Roads and dirt tracks only, 5 minutes a block, no energy; gas cans add 20 blocks; your car is marked on the map. Winter: the last week of every 4 weeks. Snow slows you down, lakes freeze, nothing grows, and each night costs a log for the fire (or you freeze). Injuries: sprains, deep cuts that get infected if you do not bandage them, and fevers; bandages, painkillers and first aid kits treat them. Walt\'s trail: 9 pages of his notebook turn up further and further out. Find them all to learn where he went. And: install the game as an app from your browser menu (Add to Home screen); it works offline.'],
   ['0.9.4', 'Every death now shows the overview, not just Hardcore: nights survived, kills, how far you got, plus your total deaths so far in Scavenger and Survivor. Pick where to wake up right from the overview, or share it as a picture.'],
