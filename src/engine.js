@@ -415,6 +415,7 @@ const Engine = (() => {
 
   function discover(s, x, y, ev) {
     const k = key(x, y);
+    s.stats = s.stats || {}; s.stats.far = Math.max(s.stats.far || 0, Math.abs(x) + Math.abs(y));
     if (!s.world[k]) { s.world[k] = { by: 'you', day: dayOf(s.t), u: 0 }; s.char.found++; ev.push(['good', 'New ground. Nobody has mapped this spot before you.']); }
     return s.world[k];
   }
@@ -540,6 +541,14 @@ const Engine = (() => {
     }
     if (s.mode === 'survivor') { for (const k in c.sk) c.sk[k] = Math.floor((c.sk[k] || 0) * 0.9); ev.push(['bad', 'You lose 10% of your experience in every skill.']); }
     s.dead = { cause, final: s.mode === 'hardcore', score: score(s), days: dayOf(s.t) };
+    if (s.dead.final) {
+      // the end-of-run overview (Hardcore): what this life added up to
+      const st = s.stats || {}, day = dayOf(s.t);
+      const best = Object.entries(c.sk).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
+      s.dead.sum = { nights: day - 1, blood: Math.floor((day - 1) / 7), zkills: st.zkills || 0, kills: c.kills, places: Object.keys(s.world).length - 1, far: st.far || 0, searched: st.searched || 0, chopped: st.chopped || 0,
+        built: Object.keys(s.up).map((k) => UPGRADES[k].n), cabins: Object.values(s.world).filter((w) => w.cabin).length, outposts: Object.values(s.world).filter((w) => w.post && !w.cabin).length, land: Object.keys(s.claims || {}).length,
+        best: best && best[1] ? { n: SKILLS[best[0]].n, l: lvl(best[1]) } : null, bike: !!(c.bike || s.bikeOut) };
+    }
   }
 
   function score(s) { return (dayOf(s.t) - 1) * 100 + s.char.kills * 10 + Object.keys(s.world).length * 5 + Object.keys(s.up).length * 50 + Object.values(s.char.sk).reduce((a, x) => a + lvl(x || 0) - 1, 0) * 20; }
@@ -590,7 +599,7 @@ const Engine = (() => {
       else { mins += 45; tire(s, 5); ev.push(['info', `The ${room.n.toLowerCase()} is locked. It takes 45 minutes and a sore shoulder to force it.`]); }
       bonus = 1;
     }
-    w.r[room.i] = (+w.r[room.i] || 0) + 1; w.u++; tire(s, 2); gain(s, ev, 'scavenging', 2); tick(s, mins, ev, rng); if (s.dead || s.combat) return;
+    w.r[room.i] = (+w.r[room.i] || 0) + 1; w.u++; s.stats.searched = (s.stats.searched || 0) + 1; tire(s, 2); gain(s, ev, 'scavenging', 2); tick(s, mins, ev, rng); if (s.dead || s.combat) return;
     if (first && room.ev === 'trap') {
       if (rng() < 0.35 + 0.5 * fade(b(s, 'survival'), 0.93)) ev.push(['good', 'You spot a tripwire across the doorway just in time and step over it.']);
       else { const dmg = rint(rng, 6, 12); c.hp -= dmg; ev.push(['bad', `${pick(rng, ['A tripwire and a falling paint can.', 'The floor gives way under you.', 'A rusty bear trap, hidden under a rug.'])} -${dmg} health.`]); if (c.hp <= 0) { die(s, ev, `Killed by a trap in a ${room.n.toLowerCase()}`, rng); return; } needs(s, ev); }
@@ -1024,7 +1033,7 @@ const Engine = (() => {
         tire(s, 1); gain(s, ev, 'combat', 1);
         s.combat.hp -= d; ev.push(['info', `${ambush ? 'Ambush! ' : ''}${crit ? 'A perfect hit! ' : ''}You hit the ${E.n.toLowerCase()} with ${W === FISTS ? 'your fists' : /'s /.test(W.n) ? W.n : 'your ' + W.n.toLowerCase()} for ${d}.`]);
         if (s.combat.hp <= 0) {
-          const reward = s.combat.reward; c.kills++; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
+          const reward = s.combat.reward; c.kills++; if (E.z) s.stats.zkills = (s.stats.zkills || 0) + 1; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
           // it was guarding a room: search it now, with bonus loot
           if (reward && s.world[reward.k]) { const [rx, ry] = reward.k.split(',').map(Number); const room = tileAt(rx, ry).rooms.find((r) => r.i === reward.i); const w = s.world[reward.k]; w.r = w.r || {}; if (room && !w.r[room.i]) { w.r[room.i] = 1; w.u++; gain(s, ev, 'scavenging', 3); lootRoom(s, ev, rng, room, Math.abs(rx) + Math.abs(ry), 2); } }
           if (rng() < 0.5) { const id = wpick(rng, DROPS); add(c.inv, id); ev.push(['good', `It was carrying: ${ITEMS[id].n}.`]); }
@@ -1158,5 +1167,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
