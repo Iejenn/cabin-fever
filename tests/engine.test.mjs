@@ -9,6 +9,10 @@ const code = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
 const ctx = {}; vm.createContext(ctx); vm.runInContext(code + ';globalThis.Engine = Engine;', ctx);
 const E = ctx.Engine;
 
+// 0) every item a room or place can drop must exist
+for (const [type, rooms] of Object.entries(E.ROOMS)) for (const [name, loot] of rooms) for (const [id] of loot) assert.ok(E.ITEMS[id], `${type} / ${name} drops unknown item "${id}"`);
+console.log('room loot tables: ok');
+
 // 1) random play
 let steps = 0;
 for (let g = 0; g < 150; g++) {
@@ -51,7 +55,8 @@ function bot(seed) {
     const { x, y } = s.loc;
     if (h >= 16 || h < 6 || E.weight(c.inv) > 18) { if (!x && !y) { act({ t: 'inside' }); continue; } act({ t: 'move', dir: Math.abs(x) > Math.abs(y) ? (x > 0 ? 'w' : 'e') : (y > 0 ? 's' : 'n') }); continue; }
     const T = E.tileAt(x, y), w = s.world[E.key(x, y)];
-    if ((x || y) && w.u < T.s) { act({ t: 'search' }); continue; }
+    // search ordinary rooms; skip rooms where something is making noise
+    if ((x || y) && T.rooms.some((r) => !(w.r && w.r[r.i]) && r.ev !== 'noise')) { act({ t: 'search' }); continue; }
     act({ t: 'move', dir: ['n', 's', 'e', 'w'][Math.floor(Math.random() * 4)] });
   }
   return E.dayOf(s.t);

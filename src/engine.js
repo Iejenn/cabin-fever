@@ -56,21 +56,28 @@ const Engine = (() => {
   // Learn-by-doing skills: you get better at what you actually do. Level 1-10.
   const SKILLS = {
     combat: { n: 'Combat', d: 'More damage, more perfect hits, they miss you more.' },
+    stealth: { n: 'Sneaking', d: 'Better odds of slipping past enemies that have not seen you.' },
     scavenging: { n: 'Scavenging', d: 'Fewer empty searches, more items per search.' },
     carpentry: { n: 'Carpentry', d: 'Barricades and fence repairs hold more.' },
     survival: { n: 'Survival', d: 'Fewer encounters, better escapes, food lasts longer.' },
     cooking: { n: 'Cooking', d: 'Risky food makes you sick less, all food fills more.' },
   };
   const xpFor = (L) => 10 * L * L; // total XP needed to go from level L to L+1
-  const lvl = (xp) => { let L = 1; while (L < 10 && xp >= xpFor(L)) L++; return L; };
+  // no level cap: every level needs a bit more XP than the last, and makes you a little better
+  const lvl = (xp) => { let L = 1; xp = xp || 0; while (xp >= xpFor(L)) L++; return L; };
   // Tiredness drags every skill down until you sleep
   const tiredPenalty = (en) => en < 10 ? 3 : en < 25 ? 2 : en < 50 ? 1 : 0;
-  const eff = (s, k) => Math.max(1, lvl(s.char.sk[k]) - tiredPenalty(s.char.en));
+  const eff = (s, k) => Math.max(1, lvl(s.char.sk[k] || 0) - tiredPenalty(s.char.en));
   const b = (s, k) => eff(s, k) - 1; // bonus steps above level 1
   function gain(s, ev, k, n) {
-    const before = lvl(s.char.sk[k]); s.char.sk[k] += n; const after = lvl(s.char.sk[k]);
+    const before = lvl(s.char.sk[k] || 0); s.char.sk[k] = (s.char.sk[k] || 0) + n; const after = lvl(s.char.sk[k]);
     if (after > before) ev.push(['good', `${SKILLS[k].n} is now level ${after}.`]);
   }
+  // chances grow with skill but level off (never 100%): fade(b, r) goes 0 → 1 slowly
+  const fade = (bb, r) => 1 - Math.pow(r, bb);
+  const cap = (v, hi) => Math.min(hi, v);
+  // chance to sneak past an enemy that has not seen you; Sneaking skill helps, darkness hides you a bit less well from them
+  const sneakChance = (s) => cap((0.5 + 0.4 * fade(b(s, 'stealth'), 0.94)) * (isNight(s.t) ? 0.9 : 1), 0.92);
   const tire = (s, n) => { s.char.en = Math.max(0, s.char.en - n); };
   const STOVE = {
     grilled: { n: 'Grill fish', cost: { fish: 1, plank: 1 }, gives: 'grilled' },
@@ -105,6 +112,47 @@ const Engine = (() => {
     tower: { n: 'Cell tower', g: 'T', w: 2, s: 1, loot: [['scrap', 3], ['nails', 3]], d: ['Full bars, finally. Nobody left to call.', 'A tower disguised as a pine tree. It fools nobody, living or dead.'] },
   };
   
+  // Rooms (or areas) per kind of place. Each has its own loot table. A place does not always have
+  // all of them (collapsed, burnt...), and some rooms have an event, both fixed by the world seed.
+  const ROOMS = {
+    pines: [['Undergrowth', [['berries', 3], ['log', 2]]], ['Fallen trunks', [['log', 3], ['nails', 1]]]],
+    clearing: [['Berry bushes', [['berries', 4], ['seeds', 1]]], ['Old shed', [['seeds', 2], ['plank', 1], ['nails', 1]]]],
+    logging: [['Timber stacks', [['plank', 3], ['log', 2]]], ['Tool shed', [['nails', 3], ['fireaxe', 1], ['scrap', 1]]], ["Foreman's trailer", [['jerky', 2], ['whiskey', 1], ['nails', 1]]]],
+    ranger: [['Front desk', [['bandage', 2], ['jerky', 1]]], ['First aid room', [['medkit', 1], ['bandage', 2], ['pills', 1]]], ['Equipment locker', [['crowbar', 1], ['nails', 1], ['scrap', 1]]]],
+    gas: [['Shop shelves', [['trailmix', 3], ['jerky', 2]]], ['Back storage', [['peaches', 1], ['mystery', 2], ['beans', 1]]], ['Repair bay', [['scrap', 2], ['nails', 2]]]],
+    campground: [['Tents', [['trailmix', 2], ['beans', 1], ['bandage', 1]]], ['Camp store', [['beans', 2], ['whiskey', 1]]], ['Woodpile', [['plank', 2], ['nails', 1]]]],
+    stand: [['The platform', [['jerky', 2], ['machete', 1]]], ['Supply box', [['plank', 2], ['nails', 2]]]],
+    bus: [['Seats', [['trailmix', 2], ['scrap', 1]]], ["Driver's cabin", [['pills', 1], ['bandage', 1]]], ['Luggage hold', [['scrap', 2], ['nails', 2]]]],
+    farm: [['Living room', [['beans', 1], ['whiskey', 1], ['bandage', 1]]], ['Kitchen', [['beans', 2], ['peaches', 1], ['mystery', 1]]], ['Bedroom', [['bandage', 1], ['pills', 1]]], ['Garage', [['nails', 3], ['plank', 2], ['shovel', 1], ['seeds', 2]]]],
+    quarry: [['Rubble piles', [['stone', 3], ['scrap', 1]]], ['Site office', [['nails', 2], ['crowbar', 1]]], ['Machine shed', [['scrap', 3], ['nails', 2]]]],
+    summer: [['Mess hall', [['beans', 2], ['trailmix', 2]]], ["Nurse's cabin", [['bandage', 2], ['pills', 1], ['medkit', 1]]], ['Bunk cabins', [['trailmix', 1], ['plank', 1]]], ['Boathouse', [['nails', 2], ['plank', 2], ['fish', 1]]]],
+    car: [['Front seats', [['mystery', 1], ['whiskey', 1]]], ['Trunk', [['scrap', 2], ['nails', 1]]]],
+    chapel: [['Pews', [['beans', 1], ['bandage', 1]]], ['Vestry', [['peaches', 2], ['beans', 1], ['nails', 1]]]],
+    tower: [['Equipment hut', [['scrap', 2], ['nails', 2]]]],
+    road: [['Ditch', [['scrap', 2], ['nails', 1], ['mystery', 1]]]],
+    diner: [['Counter', [['peaches', 1], ['jerky', 1]]], ['Kitchen', [['beans', 2], ['machete', 1]]], ['Storage room', [['beans', 1], ['nails', 1], ['whiskey', 1]]]],
+    motel: [['Reception', [['bandage', 1], ['trailmix', 1]]], ['Room 4', [['pills', 1], ['bandage', 1]]], ['Room 9', [['whiskey', 1], ['mystery', 1]]], ['Maintenance closet', [['nails', 3], ['plank', 2]]]],
+    hardware: [['Front aisles', [['nails', 4], ['plank', 1]]], ['Tool wall', [['crowbar', 1], ['fireaxe', 1]]], ['Back storage', [['nails', 4], ['scrap', 2]]]],
+    trailer: [['Blue trailer', [['beans', 2], ['mystery', 1]]], ['Rusty trailer', [['nails', 2], ['scrap', 1]]], ["Owner's office", [['whiskey', 1], ['nails', 2], ['beans', 1]]]],
+    orchard: [['Apple trees', [['apple', 5]]], ["Picker's hut", [['seeds', 1], ['plank', 1], ['apple', 2]]]],
+    barn: [['Hay loft', [['seeds', 1], ['plank', 2]]], ['Stalls', [['nails', 2], ['scrap', 1]]], ['Workshop corner', [['nails', 3], ['shovel', 1]]]],
+    marsh: [['Reed beds', [['berries', 2], ['fish', 1]]]],
+    cave: [['Entrance', [['stone', 2], ['scrap', 1]]], ['Old camp', [['jerky', 1], ['whiskey', 1], ['nails', 1]]]],
+    sawmill: [['Log yard', [['log', 3], ['plank', 2]]], ['Saw hall', [['plank', 3], ['nails', 2]]], ["Foreman's office", [['nails', 3], ['scrap', 1]]]],
+  };
+  const HAS_DOORS = ['logging', 'ranger', 'gas', 'farm', 'quarry', 'summer', 'diner', 'motel', 'hardware', 'trailer', 'barn', 'sawmill', 'chapel'];
+  // The rooms of one place, with their events. Same for every player (world seed).
+  function roomsAt(x, y, type) {
+    const list = ROOMS[type]; if (!list) return [];
+    const r = srng(WORLD_SEED, 'rooms', x, y);
+    let out = list.map(([n, loot], i) => ({ i, n, loot })).filter(() => r() < 0.85);
+    if (!out.length) out = [{ i: 0, n: list[0][0], loot: list[0][1] }];
+    for (const room of out) {
+      const v = r();
+      room.ev = v < 0.14 ? 'noise' : v < 0.22 && HAS_DOORS.includes(type) ? 'locked' : v < 0.28 ? 'trap' : v < 0.33 ? 'cache' : '';
+    }
+    return out;
+  }
   const ENEMIES = {
     raccoon: { n: 'Rabid raccoon', hp: 8, dmg: [1, 4], t: 1, d: 'Tiny bandit. Huge attitude. Foaming.' },
     shambler: { n: 'Shambling zombie', hp: 12, dmg: [2, 5], t: 1, z: 1, d: 'Still wears a fitness watch. Step count today: four.' },
@@ -212,12 +260,13 @@ const Engine = (() => {
   };
   const NAMES = { lake: 'Lake shore' };
   function tileAt(x, y) {
-    if (!x && !y) return { type: 'cabin', n: "Walt's cabin", g: '⌂', d: 'Your porch. A rocking chair, a wind chime, and a lot of trees looking back at you.', s: 0, danger: 0, biome: 'forest' };
+    if (!x && !y) return { type: 'cabin', n: "Walt's cabin", g: '⌂', d: 'Your porch. A rocking chair, a wind chime, and a lot of trees looking back at you.', s: 0, rooms: [], danger: 0, biome: 'forest' };
     const r = srng(WORLD_SEED, 'tile', x, y); const road = isRoad(x, y); const bi = road ? 'road' : biome(x, y);
     // the cabin's own track is a quiet dirt road
     const type = road && y === 0 && x > 0 && x < roadX(0) ? (r() < 0.85 ? 'road' : 'car') : wpick(r, BIOMES[bi]);
     const T = TILES[type];
-    return { type, n: type === 'road' && y === 0 && x > 0 && x < roadX(0) ? 'Dirt track' : T.n, g: T.g, d: pick(r, T.d), s: T.s + (r() < 0.3 ? 1 : 0), danger: T.danger || 0, road, biome: bi };
+    const rooms = roomsAt(x, y, type);
+    return { type, n: type === 'road' && y === 0 && x > 0 && x < roadX(0) ? 'Dirt track' : T.n, g: T.g, d: pick(r, T.d), s: rooms.length, rooms, danger: T.danger || 0, road, biome: bi };
   }
   const where = (x, y) => { if (!x && !y) return 'At the cabin'; const p = []; if (y) p.push(`${Math.abs(y)} ${y > 0 ? 'N' : 'S'}`); if (x) p.push(`${Math.abs(x)} ${x > 0 ? 'E' : 'W'}`); return p.join(' · ') + ' of the cabin'; };
 
@@ -238,7 +287,7 @@ const Engine = (() => {
       def: { door: { n: 'Door', hp: 45, max: 100 }, front: { n: 'Front window', hp: 25, max: 80 }, back: { n: 'Back window', hp: 25, max: 80 } },
       up: {}, stash: [{ id: 'beans', n: 2 }, { id: 'plank', n: 4 }, { id: 'nails', n: 4 }, { id: 'bandage', n: 1 }, { id: 'whiskey', n: 1 }],
       world: {}, loc: { k: 'cabin' }, combat: null, dead: null, deaths: 0, night: null, log: [],
-      char: { name: 'You', hp: 100, food: 70, en: 90, eacc: 0, weapon: 'hatchet', inv: [{ id: 'hatchet', n: 1 }], kills: 0, found: 0, sk: { combat: 0, scavenging: 0, carpentry: 0, survival: 0, cooking: 0 } },
+      char: { name: 'You', hp: 100, food: 70, en: 90, eacc: 0, weapon: 'hatchet', inv: [{ id: 'hatchet', n: 1 }], kills: 0, found: 0, sk: { combat: 0, stealth: 0, scavenging: 0, carpentry: 0, survival: 0, cooking: 0 } },
     };
     s.world[key(0, 0)] = { by: 'you', day: 1, u: 0 };
     s.log = [
@@ -310,7 +359,7 @@ const Engine = (() => {
     while (left > 0 && !s.dead) {
       const step = Math.min(left, 60 - (s.t % 60));
       s.t += step; left -= step; s.acc += step * rate;
-      const ft = FOOD_TICK + 0.6 * b(s, 'survival');
+      const ft = FOOD_TICK * (1 + 0.6 * fade(b(s, 'survival'), 0.95));
       while (s.acc >= ft) { s.acc -= ft; if (c.food > 0) c.food--; else { c.hp -= 1; starving = true; } }
       // energy: awake drains ~1 per 15 min, sleep restores 12 per hour; at 0 you start losing health
       if (rate !== 1) c.en = Math.min(100, c.en + step / 5);
@@ -361,31 +410,39 @@ const Engine = (() => {
       // Walt's hatchet stays on your belt: losing it would make logs (and planks) impossible
       const keep = c.inv.filter((i) => i.id === 'hatchet'); c.inv = keep; c.weapon = keep.length ? 'hatchet' : null;
     }
-    if (s.mode === 'survivor') { for (const k in c.sk) { const L = lvl(c.sk[k]); c.sk[k] = L > 1 ? xpFor(L - 1) : 0; } ev.push(['bad', 'You lose your progress towards the next skill levels. Levels you earned stay.']); }
+    if (s.mode === 'survivor') { for (const k in c.sk) c.sk[k] = Math.floor((c.sk[k] || 0) * 0.9); ev.push(['bad', 'You lose 10% of your experience in every skill.']); }
     s.dead = { cause, final: s.mode === 'hardcore', score: score(s), days: dayOf(s.t) };
   }
 
-  function score(s) { return (dayOf(s.t) - 1) * 100 + s.char.kills * 10 + Object.keys(s.world).length * 5 + Object.keys(s.up).length * 50 + Object.values(s.char.sk).reduce((a, x) => a + lvl(x) - 1, 0) * 20; }
+  function score(s) { return (dayOf(s.t) - 1) * 100 + s.char.kills * 10 + Object.keys(s.world).length * 5 + Object.keys(s.up).length * 50 + Object.values(s.char.sk).reduce((a, x) => a + lvl(x || 0) - 1, 0) * 20; }
 
   function encounter(s, ev, rng, extra) {
     const { x, y } = s.loc; if (!x && !y) return;
     if (safeHere(s)) return; // inside your own standing fence
     const d = Math.abs(x) + Math.abs(y); const T = tileAt(x, y); const night = isNight(s.t);
     // roughly half the old rate; within 2 blocks of home it is rarer still
-    let p = (0.03 + Math.min(0.12, d * 0.012) + T.danger * 0.5 + extra) * (1 - 0.04 * b(s, 'survival')); if (d <= 2) p *= 0.5; if (night) p *= 1.6;
+    let p = (0.03 + Math.min(0.12, d * 0.012) + T.danger * 0.5 + extra) * (1 - 0.6 * fade(b(s, 'survival'), 0.95)); if (d <= 2) p *= 0.5; if (night) p *= 1.6;
     if (rng() >= p) return;
-    spawnEnemy(s, ev, rng, 1 + Math.floor(d / 3) + (night ? 1 : 0), false, '');
+    spawnEnemy(s, ev, rng, 1 + Math.floor(d / 3) + (night ? 1 : 0), false, '', false);
   }
-  function spawnEnemy(s, ev, rng, tmax, zombiesOnly, prefix) {
+  function spawnEnemy(s, ev, rng, tmax, zombiesOnly, prefix, aware = true) {
     const night = isNight(s.t);
     const pool = Object.keys(ENEMIES).filter((id) => ENEMIES[id].t <= tmax && (!ENEMIES[id].night || night) && (!zombiesOnly || ENEMIES[id].z));
     // enemies toughen up as the days go by, so a maxed-out fighter still has to respect night 30
-    const id = pick(rng, pool); const dd = dayOf(s.t - 360); const m = (1 + 0.04 * Math.min(dd - 1, 14) + 0.01 * Math.max(0, dd - 15)) * (isBlood(dd) && isNight(s.t) ? 1.25 : 1); const hp = Math.round(ENEMIES[id].hp * m); s.combat = { e: id, hp, max: hp, m };
-    ev.push(['bad', `${prefix}${ENEMIES[id].n}! ${ENEMIES[id].d}`]);
+    const id = pick(rng, pool); const dd = dayOf(s.t - 360); const m = (1 + 0.04 * Math.min(dd - 1, 14) + 0.01 * Math.max(0, dd - 15)) * (isBlood(dd) && isNight(s.t) ? 1.25 : 1); const hp = Math.round(ENEMIES[id].hp * m); s.combat = { e: id, hp, max: hp, m, aware };
+    ev.push(['bad', `${prefix}${ENEMIES[id].n}! ${ENEMIES[id].d}${aware ? '' : ' It has not seen you yet.'}`]);
+  }
+  function lootRoom(s, ev, rng, room, d, bonus) {
+    const c = s.char, sb = b(s, 'scavenging');
+    if (!bonus && rng() < 0.15 * (1 - fade(sb, 0.9))) { ev.push(['info', `The ${room.n.toLowerCase()} has been picked over. Nothing useful left.`]); return; }
+    const got = []; const n = 1 + bonus + (rng() < cap(0.3 + Math.min(0.35, d * 0.04) + 0.4 * fade(sb, 0.94), 0.9) ? 1 : 0);
+    for (let i = 0; i < n; i++) { const id = wpick(rng, room.loot); add(c.inv, id); got.push(id); }
+    const counts = {}; for (const id of got) counts[id] = (counts[id] || 0) + 1;
+    ev.push(['good', `${room.n}: you find ${Object.entries(counts).map(([id, k]) => (k > 1 ? k + '× ' : '') + ITEMS[id].n).join(', ')}.`]);
   }
   function enemyTurn(s, ev, rng) {
     const E = ENEMIES[s.combat.e];
-    if (rng() < 0.15 + 0.015 * b(s, 'combat')) { ev.push(['info', `The ${E.n.toLowerCase()} misses.`]); return; }
+    if (rng() < 0.15 + 0.35 * fade(b(s, 'combat'), 0.95)) { ev.push(['info', `The ${E.n.toLowerCase()} misses.`]); return; }
     const d = Math.round(rint(rng, E.dmg[0], E.dmg[1]) * (s.combat.m || 1)); s.char.hp -= d;
     ev.push(['bad', `The ${E.n.toLowerCase()} hits you for ${d}.`]);
     if (s.char.hp <= 0) die(s, ev, `Killed by a ${E.n.toLowerCase()}`, rng); else needs(s, ev);
@@ -468,19 +525,39 @@ const Engine = (() => {
         else { ev.push(['move', T.type === 'cabin' ? 'You make it home.' : `You arrive at ${tname(T)}.`]); const here = s.world[key(s.loc.x, s.loc.y)]; if (here.bike) ev.push(['good', 'Your bike is lying here where you fell.']); if (here.body) ev.push(['good', 'Your dropped bag is here.']); }
         break;
       }
-      case 'search': {
+      case 'search': case 'room': {
         if (L.hole) return fail('Leave the shelter first.');
         if (L.k !== 'woods' || (!L.x && !L.y)) return fail('Nothing to search here but your conscience.');
-        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)];
+        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; w.r = w.r || {};
         if (w.u >= T.s) return fail('Picked clean. You got here first, and you were thorough.');
-        w.u++; tire(s, 3); gain(s, ev, 'scavenging', 2); tick(s, 40, ev, rng); if (s.dead || s.combat) break;
-        const sb = b(s, 'scavenging');
+        // 'search' takes the next room without a known risk; 'room' is a room you picked yourself
+        const room = cmd.t === 'room' ? T.rooms.find((r) => r.i === cmd.i) : T.rooms.find((r) => !w.r[r.i] && r.ev !== 'noise') || T.rooms.find((r) => !w.r[r.i]);
+        if (!room || w.r[room.i]) return fail('Already searched.');
+        if (room.ev === 'noise' && !cmd.brave) return fail(`You hear a noise from the ${room.n.toLowerCase()}. Check it anyway?`);
         const d = Math.abs(L.x) + Math.abs(L.y);
-        if (rng() < 0.15 - 0.012 * sb) ev.push(['info', 'Nothing but pine needles and a strongly worded note to "whoever took my canoe".']);
-        else { const got = []; const n = 1 + (rng() < 0.3 + Math.min(0.35, d * 0.04) + 0.03 * sb ? 1 : 0); for (let i = 0; i < n; i++) { const id = wpick(rng, TILES[T.type].loot); add(c.inv, id); got.push(ITEMS[id].n); } ev.push(['good', `You find: ${got.join(', ')}.`]); }
+        // something waits inside: fight first, extra loot if you win
+        if (room.ev === 'noise') {
+          tick(s, 5, ev, rng); if (s.dead) break;
+          spawnEnemy(s, ev, rng, 2 + Math.floor(d / 3) + (isNight(s.t) ? 1 : 0), false, `You open the ${room.n.toLowerCase()}. `, true);
+          if (s.combat) s.combat.reward = { k: key(L.x, L.y), i: room.i };
+          break;
+        }
+        let mins = 30, bonus = 0;
+        if (room.ev === 'locked') {
+          if (has(c.inv, 'crowbar')) { mins += 10; ev.push(['info', `The ${room.n.toLowerCase()} is locked. Your crowbar makes short work of it.`]); }
+          else { mins += 45; tire(s, 5); ev.push(['info', `The ${room.n.toLowerCase()} is locked. It takes 45 minutes and a sore shoulder to force it.`]); }
+          bonus = 1;
+        }
+        w.r[room.i] = true; w.u++; tire(s, 3); gain(s, ev, 'scavenging', 2); tick(s, mins, ev, rng); if (s.dead || s.combat) break;
+        if (room.ev === 'trap') {
+          if (rng() < 0.35 + 0.5 * fade(b(s, 'survival'), 0.93)) ev.push(['good', 'You spot a tripwire across the doorway just in time and step over it.']);
+          else { const dmg = rint(rng, 6, 12); c.hp -= dmg; ev.push(['bad', `${pick(rng, ['A tripwire and a falling paint can.', 'The floor gives way under you.', 'A rusty bear trap, hidden under a rug.'])} -${dmg} health.`]); if (c.hp <= 0) { die(s, ev, `Killed by a trap in a ${room.n.toLowerCase()}`, rng); break; } needs(s, ev); }
+        }
+        if (room.ev === 'cache') { bonus += 2; ev.push(['good', 'A loose floorboard. Under it: somebody\'s hidden stash.']); }
+        lootRoom(s, ev, rng, room, d, bonus);
         // small chance of the best find in the woods: a bike (only one per run)
         if (!c.bike && !s.bikeOut && rng() < (BIKE_SPOTS.includes(T.type) ? 0.06 : 0.015)) { c.bike = true; ev.push(['good', 'Under a tarp: an old bike. Flat-ish tyres, rusty chain, rides fine. Travel takes half the time and half the energy.']); }
-        encounter(s, ev, rng, 0.05); break;
+        encounter(s, ev, rng, 0.04); break;
       }
       // Chopping (pine forest) and fishing (lake) never run out: the renewable basics
       case 'chop': case 'fish': {
@@ -490,7 +567,7 @@ const Engine = (() => {
         if (cmd.t === 'chop' && !has(c.inv, 'fireaxe') && !(has(c.inv, 'hatchet') && hatchetDur(c) > 0)) return fail(has(c.inv, 'hatchet') ? 'Your hatchet is broken. Repair it in the cabin (1 plank, 1 nails).' : 'You need a hatchet or an axe to chop.');
         tire(s, cmd.t === 'chop' ? 5 : 3); gain(s, ev, 'survival', 2); tick(s, cmd.t === 'chop' ? 30 : 60, ev, rng); if (s.dead || s.combat) break;
         if (cmd.t === 'chop') { if (!has(c.inv, 'fireaxe')) wear(c, ev, 4); add(c.inv, 'log'); s.stats.chopped = (s.stats.chopped || 0) + 1; ev.push(['good', `Thwack, thwack, timber. +1 log (${count(c.inv, 'log')} in your bag, 2 kg each).`]); }
-        else if (rng() < 0.45 + 0.04 * b(s, 'survival')) { add(c.inv, 'fish'); ev.push(['good', 'A bite! You land a fish.']); }
+        else if (rng() < 0.45 + 0.45 * fade(b(s, 'survival'), 0.93)) { add(c.inv, 'fish'); ev.push(['good', 'A bite! You land a fish.']); }
         else ev.push(['info', 'An hour of staring at the water. The water wins.']);
         encounter(s, ev, rng, 0.02); break;
       }
@@ -514,7 +591,7 @@ const Engine = (() => {
         if (w.u < T.s) return fail('Search it first. Tearing it apart is the last resort.');
         if (w.salv) return fail('You already stripped this place to the studs.');
         w.salv = true; tire(s, 6); gain(s, ev, 'carpentry', 3); tick(s, 60, ev, rng); if (s.dead || s.combat) break;
-        const n = 2 + (rng() < 0.4 + 0.04 * b(s, 'carpentry') ? 1 : 0), sc = rng() < 0.4; add(c.inv, 'nails', n); add(c.inv, 'plank'); if (sc) add(c.inv, 'scrap');
+        const n = 2 + (rng() < cap(0.4 + 0.04 * b(s, 'carpentry'), 0.95) ? 1 : 0), sc = rng() < 0.4; add(c.inv, 'nails', n); add(c.inv, 'plank'); if (sc) add(c.inv, 'scrap');
         ev.push(['good', `An hour of prying and swearing: ${n} nails, a plank${sc ? ' and some scrap' : ''}.`]);
         encounter(s, ev, rng, 0.02); break;
       }
@@ -667,7 +744,7 @@ const Engine = (() => {
         if (it.food) { const base = Array.isArray(it.food) ? rint(rng, it.food[0], it.food[1]) : it.food; const f = Math.round(base * (1 + 0.04 * b(s, 'cooking'))); c.food = Math.min(100, c.food + f); parts.push(`+${f} food`); gain(s, ev, 'cooking', it.sick ? 3 : 1); }
         if (it.hp) { c.hp = Math.min(100, c.hp + it.hp); parts.push(`+${it.hp} health`); }
         ev.push(['good', `${it.n}. ${it.d} (${parts.join(', ')})`]);
-        if (it.sick && rng() < it.sick * (1 - 0.08 * b(s, 'cooking'))) { const d = rint(rng, 4, 10); c.hp -= d; ev.push(['bad', `Your stomach files a formal complaint. -${d} health.`]); if (c.hp <= 0) { die(s, ev, 'Died of something they ate', rng); break; } }
+        if (it.sick && rng() < it.sick * (1 - 0.9 * fade(b(s, 'cooking'), 0.9))) { const d = rint(rng, 4, 10); c.hp -= d; ev.push(['bad', `Your stomach files a formal complaint. -${d} health.`]); if (c.hp <= 0) { die(s, ev, 'Died of something they ate', rng); break; } }
         if (s.combat) enemyTurn(s, ev, rng); else tick(s, 5, ev, rng);
         break;
       }
@@ -701,20 +778,31 @@ const Engine = (() => {
         if (!s.combat) return fail('Nothing to fight.');
         const E = ENEMIES[s.combat.e]; const W = c.weapon && !(c.weapon === 'hatchet' && hatchetDur(c) <= 0) ? ITEMS[c.weapon] : FISTS;
         if (c.weapon === 'hatchet' && W !== FISTS) wear(c, ev, 1);
-        const cb = b(s, 'combat'); let d = Math.round(rint(rng, W.dmg[0], W.dmg[1]) * (1 + 0.06 * cb)); const crit = rng() < 0.1 + 0.01 * cb; if (crit) d *= 2;
+        const cb = b(s, 'combat'); let d = Math.round(rint(rng, W.dmg[0], W.dmg[1]) * (1 + 0.06 * cb)); const crit = rng() < 0.1 + 0.4 * fade(cb, 0.96); if (crit) d *= 2;
+        // ambush: hitting an enemy that has not seen you does 1.5× damage, then it knows you are there
+        const ambush = s.combat.aware === false; if (ambush) { d = Math.round(d * 1.5); s.combat.aware = true; gain(s, ev, 'stealth', 1); }
         tire(s, 1); gain(s, ev, 'combat', 1);
-        s.combat.hp -= d; ev.push(['info', `${crit ? 'A perfect hit! ' : ''}You hit the ${E.n.toLowerCase()} with ${W === FISTS ? 'your fists' : /'s /.test(W.n) ? W.n : 'your ' + W.n.toLowerCase()} for ${d}.`]);
+        s.combat.hp -= d; ev.push(['info', `${ambush ? 'Ambush! ' : ''}${crit ? 'A perfect hit! ' : ''}You hit the ${E.n.toLowerCase()} with ${W === FISTS ? 'your fists' : /'s /.test(W.n) ? W.n : 'your ' + W.n.toLowerCase()} for ${d}.`]);
         if (s.combat.hp <= 0) {
-          c.kills++; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
+          const reward = s.combat.reward; c.kills++; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
+          // it was guarding a room: search it now, with bonus loot
+          if (reward && s.world[reward.k]) { const [rx, ry] = reward.k.split(',').map(Number); const room = tileAt(rx, ry).rooms.find((r) => r.i === reward.i); const w = s.world[reward.k]; w.r = w.r || {}; if (room && !w.r[room.i]) { w.r[room.i] = true; w.u++; gain(s, ev, 'scavenging', 3); lootRoom(s, ev, rng, room, Math.abs(rx) + Math.abs(ry), 2); } }
           if (rng() < 0.5) { const id = wpick(rng, DROPS); add(c.inv, id); ev.push(['good', `It was carrying: ${ITEMS[id].n}.`]); }
           tick(s, 5, ev, rng); break;
         }
         enemyTurn(s, ev, rng); if (!s.dead) tick(s, 2, ev, rng); break;
       }
+      case 'sneak': {
+        if (!s.combat || s.combat.aware !== false) return fail('Too late for that. It has seen you.');
+        const E = ENEMIES[s.combat.e];
+        if (rng() < sneakChance(s)) { s.combat = null; gain(s, ev, 'stealth', 3); ev.push(['good', `You hold your breath and slip past the ${E.n.toLowerCase()}. It never knew you were there.`]); tick(s, 10, ev, rng); }
+        else { s.combat.aware = true; gain(s, ev, 'stealth', 1); ev.push(['bad', `A twig snaps under your boot. The ${E.n.toLowerCase()} turns.`]); enemyTurn(s, ev, rng); }
+        break;
+      }
       case 'flee': {
         if (!s.combat) return fail('Running from nothing. Good cardio, though.');
         if (L.k === 'cabin') return fail('Nowhere to run. It is your cabin. Fight.');
-        if (rng() < 0.55 + 0.03 * b(s, 'survival') + (c.bike ? 0.15 : 0)) {
+        if (rng() < cap(0.55 + 0.35 * fade(b(s, 'survival'), 0.93) + (c.bike ? 0.15 : 0), 0.95)) {
           s.combat = null; gain(s, ev, 'survival', 2); let msg = 'You run until your lungs burn. You get away.';
           if (c.inv.length && rng() < 0.5) { const it = pick(rng, c.inv); remove(c.inv, it.id); unequipIfGone(c); msg += ` Somewhere back there you dropped your ${ITEMS[it.id].n.toLowerCase()}.`; }
           ev.push(['move', msg]); tick(s, 10, ev, rng);
@@ -736,7 +824,7 @@ const Engine = (() => {
   function actions(s) {
     const A = []; const a = (label, cmd, kind = '', group = 'main') => A.push({ label, cmd, kind, group });
     if (s.dead) { if (!s.dead.final) a('Wake up at the cabin', { t: 'respawn' }, 'main'); return A; }
-    if (s.combat) { a('Attack', { t: 'attack' }, 'danger'); if (s.loc.k !== 'cabin') a('Run for it', { t: 'flee' }); return A; }
+    if (s.combat) { if (s.combat.aware === false) { a('Sneak past', { t: 'sneak' }, 'main'); a('Ambush', { t: 'attack' }, 'danger'); return A; } a('Attack', { t: 'attack' }, 'danger'); if (s.loc.k !== 'cabin') a('Run for it', { t: 'flee' }); return A; }
     const L = s.loc;
     if (L.k === 'cabin') {
       a('Sleep 8 hours', { t: 'sleep' }, 'main'); { const d = untilDawn(s.t); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main'); } a('Step outside', { t: 'outside' });
@@ -760,7 +848,12 @@ const Engine = (() => {
       for (const d of ['n', 'w', 'e', 's']) a({ n: 'North', w: 'West', e: 'East', s: 'South' }[d], { t: 'move', dir: d }, 'dir');
       if (!L.x && !L.y) a('Go inside', { t: 'inside' }, 'main');
       else {
-        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; if (T.s > 0) a(w.u >= T.s ? 'Search (picked clean)' : 'Search · 40 min', { t: 'search' }, w.u >= T.s ? 'muted' : 'main');
+        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)];
+        for (const room of T.rooms) {
+          const done = w.r && w.r[room.i];
+          const lab = done ? `${room.n} ✓` : room.ev === 'noise' ? `${room.n} · you hear something` : room.ev === 'locked' ? `${room.n} · locked${has(s.char.inv, 'crowbar') ? ' (crowbar)' : ' (+45 min)'}` : `${room.n} · 30 min`;
+          a(lab, { t: 'room', i: room.i }, done ? 'muted' : room.ev === 'noise' ? 'risky' : '', 'rooms');
+        }
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');
@@ -807,5 +900,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, score, untilDawn, blockMins, stepMins, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
