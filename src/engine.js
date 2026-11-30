@@ -87,7 +87,7 @@ const Engine = (() => {
     stand: { n: 'Hunting stand', g: 'h', w: 4, s: 1, loot: [['machete', 1], ['jerky', 2], ['plank', 2], ['nails', 2]], d: ['A ladder to a box in a tree. The hunter is still up there. Do not look up.', 'Empty shell casings and a thermos of very cold coffee.'] },
     bus: { n: 'Crashed school bus', g: 'B', w: 3, s: 2, danger: 0.2, loot: [['scrap', 3], ['trailmix', 2], ['bandage', 1], ['pills', 1], ['nails', 2]], d: ['A field trip that never got there. A banner inside: CAMP PINEWOOD OR BUST.', 'On its side in the ditch. The stop sign still swings out when the wind blows.'] },
     farm: { n: 'Farmhouse', g: 'F', w: 4, s: 3, danger: 0.1, loot: [['seeds', 3], ['beans', 2], ['plank', 2], ['nails', 3], ['shovel', 1]], d: ['A porch swing, a rocking chair, and a barn door banging slowly. Bang. Bang.', 'The farmer barricaded the house from outside. You decide to respect that.'] },
-    lake: { n: 'Lake shore', g: '~', w: 5, s: 2, loot: [['fish', 4], ['scrap', 1], ['berries', 1]], d: ['Flat black water. A canoe drifts in the middle, paddling itself very, very slowly.', 'A dock, a tackle box, and a sign: CATCH AND RELEASE. You will not be releasing.'] },
+    lake: { n: 'Lake', g: '~', w: 5, s: 0, loot: [['fish', 1]], d: ['Flat black water. A canoe drifts in the middle, paddling itself very, very slowly.', 'A dock, a tackle box, and a sign: CATCH AND RELEASE. You will not be releasing.'] },
     quarry: { n: 'Quarry', g: 'Q', w: 3, s: 2, danger: 0.1, loot: [['scrap', 4], ['nails', 4], ['crowbar', 1], ['stone', 3]], d: ['A huge stone bowl. Things fell in. Things are still down there, walking in circles.', 'Rusted machines and a hard-hat sign that has seen better days.'] },
     summer: { n: 'Camp Pinewood', g: 'K', w: 3, s: 3, danger: 0.2, loot: [['bandage', 2], ['beans', 2], ['trailmix', 2], ['pills', 1], ['plank', 2], ['nails', 2]], d: ['Cabins named after birds. A whistle on a lanyard. Somewhere, someone is still taking attendance.', 'The arts-and-crafts hut is full of macaroni portraits. Of what, you cannot tell any more.'] },
     car: { n: 'Abandoned car', g: 'v', w: 6, s: 1, loot: [['scrap', 2], ['mystery', 2], ['whiskey', 1], ['nails', 1]], d: ['Hazard lights died a long time ago. A dog-eared map on the dash, a route circled in red.', 'Keys in the ignition, tank empty. So close.'] },
@@ -760,7 +760,7 @@ const Engine = (() => {
       for (const d of ['n', 'w', 'e', 's']) a({ n: 'North', w: 'West', e: 'East', s: 'South' }[d], { t: 'move', dir: d }, 'dir');
       if (!L.x && !L.y) a('Go inside', { t: 'inside' }, 'main');
       else {
-        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; a(w.u >= T.s ? 'Search (picked clean)' : 'Search · 40 min', { t: 'search' }, w.u >= T.s ? 'muted' : 'main');
+        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; if (T.s > 0) a(w.u >= T.s ? 'Search (picked clean)' : 'Search · 40 min', { t: 'search' }, w.u >= T.s ? 'muted' : 'main');
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');

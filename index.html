@@ -170,8 +170,14 @@ details .acts{margin-top:4px}
 .map svg{width:70%;height:70%}
 .map svg.rd{width:100%;height:100%;color:light-dark(#8d877b,#5a5e60)}
 .map .road{background:light-dark(#cfc9bc,#2a2d30);overflow:hidden;position:relative}
-.map .pl{position:absolute;inset:22%;display:grid;place-items:center;background:var(--line);color:var(--ink);border-radius:3px;font-size:13px;line-height:1}
-.map .lake{color:light-dark(#3b6f8c,#7fb2cf)}
+.map .pl{position:absolute;inset:18%;display:grid;place-items:center;background:var(--line);color:var(--ink);border-radius:3px;font-size:13px;line-height:1}
+.map{--shore:light-dark(#3b6f8c,#6fa7c6)}
+.map .lake{background:light-dark(#a9cbdc,#1f4256)}
+.map .meadow{background:light-dark(#cdd3b4,#2c3426)}
+.map .water{border-radius:0;background-clip:border-box}
+.map button svg:not(.rd){width:62%;height:62%}
+.map .k{color:light-dark(#3d3a33,#e3dccb)}
+.map .pl svg{width:80%;height:80%}
 .map .land{background:light-dark(#d9cfae,#3b3523)}
 /* your land is drawn as one area: inner edges merge, outer edges carry the fence colour */
 .map .base{border-radius:0;background-clip:border-box}
@@ -184,6 +190,9 @@ details .acts{margin-top:4px}
 .legend dt.lh{grid-column:1/-1;background:none;text-align:left;font:600 13px "IBM Plex Sans",sans-serif;color:var(--mute);margin-top:6px}
 .legend dt.f-none{outline:2px dashed #b48b5c;outline-offset:-3px}
 .legend dt.f-good{box-shadow:inset 0 0 0 3px #3f9a4b}.legend dt.f-mid{box-shadow:inset 0 0 0 3px #d9a514}.legend dt.f-bad{box-shadow:inset 0 0 0 3px #d63c23}
+.legend dt.md{background:light-dark(#cdd3b4,#2c3426)}
+.legend dt.lk{background:light-dark(#a9cbdc,#1f4256);box-shadow:inset 0 0 0 2px light-dark(#3b6f8c,#6fa7c6)}
+.legend dt svg{width:16px;height:16px;vertical-align:-3px}
 .legend dt svg{width:14px;height:14px;vertical-align:-2px}
 .legend dt{font:500 14px "IBM Plex Mono",monospace;text-align:center;background:var(--line);border-radius:4px}
 .legend dd{margin:0}
@@ -374,7 +383,7 @@ const Engine = (() => {
     stand: { n: 'Hunting stand', g: 'h', w: 4, s: 1, loot: [['machete', 1], ['jerky', 2], ['plank', 2], ['nails', 2]], d: ['A ladder to a box in a tree. The hunter is still up there. Do not look up.', 'Empty shell casings and a thermos of very cold coffee.'] },
     bus: { n: 'Crashed school bus', g: 'B', w: 3, s: 2, danger: 0.2, loot: [['scrap', 3], ['trailmix', 2], ['bandage', 1], ['pills', 1], ['nails', 2]], d: ['A field trip that never got there. A banner inside: CAMP PINEWOOD OR BUST.', 'On its side in the ditch. The stop sign still swings out when the wind blows.'] },
     farm: { n: 'Farmhouse', g: 'F', w: 4, s: 3, danger: 0.1, loot: [['seeds', 3], ['beans', 2], ['plank', 2], ['nails', 3], ['shovel', 1]], d: ['A porch swing, a rocking chair, and a barn door banging slowly. Bang. Bang.', 'The farmer barricaded the house from outside. You decide to respect that.'] },
-    lake: { n: 'Lake shore', g: '~', w: 5, s: 2, loot: [['fish', 4], ['scrap', 1], ['berries', 1]], d: ['Flat black water. A canoe drifts in the middle, paddling itself very, very slowly.', 'A dock, a tackle box, and a sign: CATCH AND RELEASE. You will not be releasing.'] },
+    lake: { n: 'Lake', g: '~', w: 5, s: 0, loot: [['fish', 1]], d: ['Flat black water. A canoe drifts in the middle, paddling itself very, very slowly.', 'A dock, a tackle box, and a sign: CATCH AND RELEASE. You will not be releasing.'] },
     quarry: { n: 'Quarry', g: 'Q', w: 3, s: 2, danger: 0.1, loot: [['scrap', 4], ['nails', 4], ['crowbar', 1], ['stone', 3]], d: ['A huge stone bowl. Things fell in. Things are still down there, walking in circles.', 'Rusted machines and a hard-hat sign that has seen better days.'] },
     summer: { n: 'Camp Pinewood', g: 'K', w: 3, s: 3, danger: 0.2, loot: [['bandage', 2], ['beans', 2], ['trailmix', 2], ['pills', 1], ['plank', 2], ['nails', 2]], d: ['Cabins named after birds. A whistle on a lanyard. Somewhere, someone is still taking attendance.', 'The arts-and-crafts hut is full of macaroni portraits. Of what, you cannot tell any more.'] },
     car: { n: 'Abandoned car', g: 'v', w: 6, s: 1, loot: [['scrap', 2], ['mystery', 2], ['whiskey', 1], ['nails', 1]], d: ['Hazard lights died a long time ago. A dog-eared map on the dash, a route circled in red.', 'Keys in the ignition, tank empty. So close.'] },
@@ -1047,7 +1056,7 @@ const Engine = (() => {
       for (const d of ['n', 'w', 'e', 's']) a({ n: 'North', w: 'West', e: 'East', s: 'South' }[d], { t: 'move', dir: d }, 'dir');
       if (!L.x && !L.y) a('Go inside', { t: 'inside' }, 'main');
       else {
-        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; a(w.u >= T.s ? 'Search (picked clean)' : 'Search · 40 min', { t: 'search' }, w.u >= T.s ? 'muted' : 'main');
+        const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; if (T.s > 0) a(w.u >= T.s ? 'Search (picked clean)' : 'Search · 40 min', { t: 'search' }, w.u >= T.s ? 'muted' : 'main');
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');
@@ -1278,7 +1287,33 @@ function roadIcon(x, y) {
 const SPROUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-4 3-6 7-6 0 4-3 6-7 6zM4 21h16"/></svg>';
 const APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6.5" fill="currentColor"/><rect x="10.5" y="14" width="3" height="8" fill="currentColor"/></svg>';
 const landGlyph = (cl) => cl.use === 'farm' ? SPROUT : cl.use === 'orchard' ? APPLE : cl.use === 'cleared' ? '_' : '⚑';
-const glyph = (T, x, y) => T.type === 'pines' ? TREE : T.type === 'cabin' ? HOUSE : T.type === 'lake' ? WATER : T.type === 'road' ? roadIcon(x, y) : T.road ? roadIcon(x, y) + `<span class="pl">${esc(T.g)}</span>` : esc(T.g);
+const PLACE = {
+  gas: '<path d="M5 21V4h9v17M5 10h9M3 21h13M14 7h2l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  diner: '<path d="M4 9h12v4a6 6 0 0 1-6 6h0a6 6 0 0 1-6-6zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3M3 21h14"/>',
+  motel: '<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-8v5"/><circle cx="6.5" cy="11" r="1.6"/>',
+  hardware: '<path d="M11 4h9v5h-9zM14 9 5 20l-2-2 9-9"/>',
+  trailer: '<path d="M2 17V8a2 2 0 0 1 2-2h12v11zM16 11h3l3 3v3h-6M7 17v2M12 17v2M5 10h4"/>',
+  car: '<path d="M3 16v-4l2.5-5h13L21 12v4zM3 12h18M6.5 19v-3M17.5 19v-3"/>',
+  bus: '<rect x="5" y="3" width="14" height="15" rx="2"/><path d="M5 10h14M8 18v3M16 18v3M8 14h.01M16 14h.01"/>',
+  logging: '<circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><circle cx="12" cy="10" r="3"/><circle cx="12" cy="10" r=".6"/><circle cx="7" cy="17" r=".6"/><circle cx="17" cy="17" r=".6"/>',
+  sawmill: '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2"/>',
+  stand: '<path d="M7 4h10v5H7zM9 9l-2 12M15 9l2 12M8 14h8M7.5 18h9"/>',
+  ranger: '<path d="M12 3l2.6 5.2 5.7.8-4.1 4 1 5.7L12 16l-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/>',
+  campground: '<path d="M2 20h20M4 20 12 5l8 15M12 20l-3.5-6M12 20l3.5-6"/>',
+  orchard: '<circle cx="12" cy="9" r="6"/><path d="M12 15v6M9 21h6M10 8h.01M14 10h.01M12 6h.01"/>',
+  farm: '<path d="M3 21V11l6-5 6 5v10zM15 21V9a3 3 0 0 1 6 0v12M7 21v-5h4v5"/>',
+  barn: '<path d="M3 21V10l9-6 9 6v11zM8 21v-7h8v7M8 14l8 7M16 14l-8 7"/>',
+  chapel: '<path d="M12 2v6M9.5 4.5h5M6 21V12l6-4 6 4v9zM10 21v-4a2 2 0 0 1 4 0v4"/>',
+  quarry: '<path d="M3 9c5-5 13-5 18 0M12 5.5V21M3 21h18"/>',
+  cave: '<path d="M2 20c1.5-9 5.5-14 10-14s8.5 5 10 14zM9 20c0-3.5 1.4-5.5 3-5.5s3 2 3 5.5"/>',
+  tower: '<path d="M12 10v11M8 21l4-11 4 11M6.5 6.5a7.5 7.5 0 0 1 11 0M9 9a4 4 0 0 1 6 0"/>',
+  clearing: '<path d="M3 20h18M6 20c0-3 .6-5.5 2-7M9 20c0-2 .3-3.5 1-4.5M15 20c0-3.5 1-6 3-7.5M18.5 20c0-2-.4-3.5-1.3-4.5"/>',
+  marsh: '<path d="M3 21h18M7 21V10M12 21V6M17 21V11M7 10c-.3-2 .4-3.5 1.5-4.5M12 6c.7-1.3 2-2 3.3-1.6M3 17.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0"/>',
+  summer: '<path d="M5 21V3M5 4h13l-3.5 4L18 12H5"/>',
+};
+const placeIcon = (type) => PLACE[type] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PLACE[type]}</svg>` : '';
+// lakes have no icon: the water itself is the picture (see renderMap)
+const glyph = (T, x, y) => T.type === 'lake' || T.type === 'clearing' ? '' : T.type === 'pines' ? TREE : T.type === 'cabin' ? HOUSE : T.type === 'road' ? roadIcon(x, y) : T.road ? roadIcon(x, y) + `<span class="pl">${placeIcon(T.type) || esc(T.g)}</span>` : placeIcon(T.type) || esc(T.g);
 
 const TABS = [['map', 'Map'], ['cabin', 'Cabin'], ['you', 'You'], ['bag', 'Bag']];
 function renderTabs() {
@@ -1389,8 +1424,8 @@ function renderDock(A) {
       : `<span class="${late || night ? 'warn' : ''}">Home ${d} ${d === 1 ? 'block' : 'blocks'} · ~${fmt(mins)}</span><span class="${late || night ? 'warn' : ''}">${night ? 'It is night' : `dark in ${fmt(ud)}`}</span>`;
     const arrow = (dir, ch, lab) => btn(ch, { t: 'move', dir }, 'arrow', ` aria-label="${lab}"`);
     row = arrow('w', '←', 'West') + arrow('n', '↑', 'North') + arrow('s', '↓', 'South') + arrow('e', '→', 'East');
-    const main = A.find((a) => a.cmd.t === 'inside' || a.cmd.t === 'search');
-    if (main) row += btn(main.cmd.t === 'inside' ? 'Inside' : main.kind === 'muted' ? 'Empty' : 'Search', main.cmd, main.kind === 'muted' ? 'muted' : 'main');
+    const main = A.find((a) => a.cmd.t === 'inside' || a.cmd.t === 'search') || A.find((a) => a.group === 'here' && a.kind !== 'muted');
+    if (main) row += btn(main.cmd.t === 'inside' ? 'Inside' : main.cmd.t === 'search' ? (main.kind === 'muted' ? 'Empty' : 'Search') : main.label.split(' ·')[0], main.cmd, main.kind === 'muted' ? 'muted' : 'main');
   }
   $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole ? ' move' : ''}">${row}</div>`;
 }
@@ -1476,13 +1511,20 @@ function renderMap() {
     // coloured by that square's fence: green > 75%, yellow 50–75%, red < 50%, dashed = no fence yet
     const base = (xx, yy) => (!xx && !yy) || !!(S.claims && S.claims[E.key(xx, yy)]);
     let fcls = '', bstyle = '';
+    // a lake is one body of water: inner edges merge, only the shoreline gets a line
+    const lake = (xx, yy) => !!S.world[E.key(xx, yy)] && E.tileAt(xx, yy).type === 'lake';
+    if (wk && T.type === 'lake') {
+      fcls = 'water';
+      bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => lake(x + ddx, y + ddy) ? `border-${side}-width:0` : `border-${side}:2px solid var(--shore)`).join(';');
+    }
     if (base(x, y)) {
       const col = fen ? (fen.hp / fen.max > 0.75 ? '#3f9a4b' : fen.hp / fen.max >= 0.5 ? '#d9a514' : '#d63c23') : '#b48b5c';
       const line = `3px ${fen ? 'solid' : 'dashed'} ${col}`;
       fcls = 'base';
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => base(x + ddx, y + ddy) ? `border-${side}-color:transparent;border-${side}-width:0` : `border-${side}:${line}`).join(';');
     }
-    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
+    // open meadow gets a soft green tint instead of an icon, so the places stand out
+    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
     m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : glyph(T, x, y)) : ''}</button>`;
   }
@@ -1499,14 +1541,14 @@ function renderMap() {
   } else $('tileinfo').textContent = out ? `You are at the ${E.tileAt(L.x, L.y).n.toLowerCase()}, ${E.where(L.x, L.y).toLowerCase()}.` : 'You are in the cabin.';
 }
 const LEGEND = [
-  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest: chop logs (never runs out)'], ['.', 'Clearing / meadow: berries, seeds'], ['water', 'Lake shore: fish (never runs out)'], [',', 'Marsh: berries, fish'],
-  ['Along the roads', ''], ['road', 'Road: always connected to other roads'], ['G', 'Gas station: snacks, nails · shelter'], ['D', 'Roadside diner: canned food · shelter'], ['M', 'Motel: medicine, nails · shelter'], ['H', 'Hardware store: lots of nails, tools'], ['P', 'Trailer park: food, nails · shelter'], ['v', 'Abandoned car: scrap, nails'], ['B', 'Crashed school bus: scrap, pills · dangerous'],
-  ['Forest', ''], ['L', 'Logging camp: planks, nails, fire axe'], ['W', 'Sawmill: planks, nails, logs'], ['h', 'Hunting stand: machete, jerky · shelter'], ['R', 'Ranger station: medicine, crowbar · shelter'], ['c', 'Campground: food, nails'],
-  ['Meadows', ''], ['o', 'Apple orchard: apples'], ['F', 'Farmhouse: seeds, nails · shelter'], ['b', 'Old barn: nails, planks · shelter'], ['+', 'Woodland chapel: canned food · shelter'],
-  ['Hills and lakes', ''], ['Q', 'Quarry: scrap, nails'], ['n', 'Cave: shelter'], ['T', 'Cell tower: scrap, nails'], ['K', 'Camp Pinewood: medicine, food · shelter · dangerous'],
+  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest: chop logs (never runs out)'], ['meadow', 'Clearing / meadow (green, no icon): berries, seeds'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
+  ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
+  ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
+  ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
+  ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
   ['Other', ''], ['×', 'Your dropped bag']];
-$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 ? ` class="${g.replace('f', 'f-')}"` : ''}>${({ sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', tree: TREE, house: HOUSE, water: WATER, road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] || esc(g)}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
+$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : ''}>${({ sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
 document.addEventListener('click', (e) => {
