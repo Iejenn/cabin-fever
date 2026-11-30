@@ -609,7 +609,15 @@ function sky(st) {
   g += `<rect x="${cx + 64}" y="${cy + 26}" width="32" height="54" fill="${night ? '#24190f' : '#4a3422'}"/>${planks(cx + 64, cy + 30, 32, 46, D.door.hp)}`;
   g += `<rect x="${cx - 10}" y="${cy + 78}" width="${cw + 20}" height="6" fill="${roof}"/>`;
   if (st.up.garden) for (let i = 0; i < 6; i++) g += `<path d="M${cx - 80 + i * 10} 232q2 -10 6 -12" stroke="#6f8f4a" stroke-width="3" fill="none"/>`;
-  if (D.fence) { const ok = D.fence.hp > 0; for (let i = 0; i < 16; i++) { const x = cx - 110 + i * 25; if (!ok && i % 3 === 1) continue; g += `<rect x="${x}" y="${ok || i % 2 ? 200 : 214}" width="7" height="${ok || i % 2 ? 36 : 22}" fill="${roof}"/>`; } if (ok) g += `<rect x="${cx - 112}" y="210" width="400" height="5" fill="${roof}"/>`; }
+  // a stone wall: rows of grey blocks (with gaps when it is badly damaged); a wooden fence: posts and a rail
+  if (D.fence && D.fence.tier === 'stone') {
+    const pct = D.fence.hp / D.fence.max, stoneC = night ? ['#3d403f', '#353837', '#454847'] : ['#9a9790', '#8a877f', '#a8a59d'];
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 19; i++) {
+      const x = cx - 116 + i * 22 + (row % 2 ? 11 : 0), y = 206 + row * 10;
+      if (x > cx + 290) continue; if (pct < 0.5 && row === 0 && i % 4 === 1) continue; if (pct <= 0 && (i + row) % 3 === 0) continue;
+      g += `<rect x="${x}" y="${y}" width="20" height="9" rx="2" fill="${stoneC[(i + row) % 3]}"/>`;
+    }
+  } else if (D.fence) { const ok = D.fence.hp > 0; for (let i = 0; i < 16; i++) { const x = cx - 110 + i * 25; if (!ok && i % 3 === 1) continue; g += `<rect x="${x}" y="${ok || i % 2 ? 200 : 214}" width="7" height="${ok || i % 2 ? 36 : 22}" fill="${roof}"/>`; } if (ok) g += `<rect x="${cx - 112}" y="210" width="400" height="5" fill="${roof}"/>`; }
   if (!inside && !st.dead && st.loc.k === 'woods' && E.key(st.loc.x, st.loc.y) === E.homeKey(st)) g += `<circle cx="${cx + 120}" cy="${cy + 52}" r="5" fill="${night ? '#ccc' : '#222'}"/><rect x="${cx + 116}" y="${cy + 57}" width="8" height="20" rx="3" fill="${night ? '#ccc' : '#222'}"/>`;
   if (U.alarm) { g += `<path d="M${cx - 112} 206q200 10 400 0" stroke="#999" stroke-width="1.5" fill="none"/>`; for (let i = 0; i < 9; i++) g += `<rect x="${cx - 100 + i * 44}" y="${207 + (i % 2) * 2}" width="5" height="7" fill="#aab"/>`; }
   if (!night && st.crew && st.crew.length) st.crew.slice(0, 4).forEach((p, i) => { const x = cx + 20 + i * 18, col = ['#7a3b2e', '#2e4a7a', '#4a6a2e', '#6a4a7a'][i]; g += `<circle cx="${x}" cy="${cy + 60}" r="5" fill="#2a211a"/><rect x="${x - 5}" y="${cy + 65}" width="10" height="16" rx="3" fill="${col}"/>`; });
@@ -1237,6 +1245,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.3.1', 'The cabin picture shows your stone wall (grey blocks, with gaps when it is badly damaged) instead of the wooden fence.'],
   ['1.3', 'Stone walls are repaired with stone (2 stone), also when you patch them during a night watch; an old stone wall that still asked for wood is fixed. Defending: guards now keep watch while you sleep (attacks 25% softer, and they wake you when it gets bad). New: spike pit (needs a shovel, every attack 15% softer) and sharpened stakes (2 logs make 4, each attack 20% softer and breaks one). The Barricades section shows what each repair costs and exactly how much softer attacks on this cabin hit.'],
   ['1.2', 'Your own cabins are real bases now: their own door and windows to barricade, their own stash and pantry, all cabin upgrades (sawbench, stove, bunks, fence...), land to claim around them, and people who live there. The Cabin tab shows the cabin you were last inside, with a quick look at your other cabins. Old own cabins are converted: their barricade becomes a door and two windows, their stash stays.'],
   ['1.1.1', 'Map: no more thin lines between rows across lakes and forests, and the map is centred.'],
