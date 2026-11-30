@@ -181,7 +181,7 @@ details .acts{margin-top:4px}
 .map .bigtree{position:absolute;display:grid;place-items:center;pointer-events:none;color:light-dark(#2f4a2a,#a9c99c)}
 .map .bigtree svg{width:62%;height:62%}
 .map .lake{background:light-dark(#a9cbdc,#1f4256)}
-.map .meadow{background:light-dark(#cdd3b4,#2c3426)}
+.map .meadow{background:light-dark(#cdd3b4,#46553a)}
 .map .water{border-radius:0;background-clip:border-box}
 .map button svg:not(.rd){width:62%;height:62%}
 .map .k{color:light-dark(#3d3a33,#e3dccb)}
@@ -203,7 +203,7 @@ details .acts{margin-top:4px}
 .legend dt.lh{grid-column:1/-1;background:none;text-align:left;font:600 13px "IBM Plex Sans",sans-serif;color:var(--mute);margin-top:6px}
 .legend dt.f-none{outline:2px dashed #b48b5c;outline-offset:-3px}
 .legend dt.f-good{box-shadow:inset 0 0 0 3px #3f9a4b}.legend dt.f-mid{box-shadow:inset 0 0 0 3px #d9a514}.legend dt.f-bad{box-shadow:inset 0 0 0 3px #d63c23}
-.legend dt.md{background:light-dark(#cdd3b4,#2c3426)}
+.legend dt.md{background:light-dark(#cdd3b4,#46553a)}
 .legend dt.lk{background:light-dark(#a9cbdc,#1f4256);box-shadow:inset 0 0 0 2px light-dark(#3b6f8c,#6fa7c6)}
 .legend dt svg{width:16px;height:16px;vertical-align:-3px}
 .legend dt svg{width:14px;height:14px;vertical-align:-2px}
@@ -462,9 +462,14 @@ const Engine = (() => {
     const r = srng(WORLD_SEED, 'rooms', x, y);
     let out = list.map(([n, loot], i) => ({ i, n, loot })).filter(() => r() < 0.85);
     if (!out.length) out = [{ i: 0, n: list[0][0], loot: list[0][1] }];
+    // fair start: no noises or traps within 2 blocks of the cabin, and at most one noise per place
+    const near = Math.abs(x) + Math.abs(y) <= 2; let noise = false;
     for (const room of out) {
       const v = r();
-      room.ev = v < 0.14 ? 'noise' : v < 0.22 && HAS_DOORS.includes(type) ? 'locked' : v < 0.28 ? 'trap' : v < 0.33 ? 'cache' : '';
+      let ev = v < 0.14 ? 'noise' : v < 0.22 && HAS_DOORS.includes(type) ? 'locked' : v < 0.28 ? 'trap' : v < 0.33 ? 'cache' : '';
+      if (near && (ev === 'noise' || ev === 'trap')) ev = '';
+      if (ev === 'noise') { if (noise) ev = ''; noise = true; }
+      room.ev = ev;
     }
     return out;
   }
@@ -1243,7 +1248,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.2', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1455,11 +1460,12 @@ const PLACE = {
   tower: '<path d="M12 10v11M8 21l4-11 4 11M6.5 6.5a7.5 7.5 0 0 1 11 0M9 9a4 4 0 0 1 6 0"/>',
   clearing: '<path d="M3 20h18M6 20c0-3 .6-5.5 2-7M9 20c0-2 .3-3.5 1-4.5M15 20c0-3.5 1-6 3-7.5M18.5 20c0-2-.4-3.5-1.3-4.5"/>',
   marsh: '<path d="M3 21h18M7 21V10M12 21V6M17 21V11M7 10c-.3-2 .4-3.5 1.5-4.5M12 6c.7-1.3 2-2 3.3-1.6M3 17.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0"/>',
+  shed: '<path d="M4 21V11l8-6 8 6v10zM9 21v-6h6v6"/>',
   summer: '<path d="M5 21V3M5 4h13l-3.5 4L18 12H5"/>',
 };
 const placeIcon = (type) => PLACE[type] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PLACE[type]}</svg>` : '';
 // lakes have no icon: the water itself is the picture (see renderMap)
-const glyph = (T, x, y) => T.type === 'lake' || T.type === 'clearing' ? '' : T.type === 'pines' ? TREE : T.type === 'cabin' ? HOUSE : T.type === 'road' ? roadIcon(x, y) : T.road ? roadIcon(x, y) + `<span class="pl">${placeIcon(T.type) || esc(T.g)}</span>` : placeIcon(T.type) || esc(T.g);
+const glyph = (T, x, y) => T.type === 'clearing' || T.type === 'lake' ? '' : T.type === 'pines' ? TREE : T.type === 'cabin' ? HOUSE : T.type === 'road' ? roadIcon(x, y) : T.road ? roadIcon(x, y) + `<span class="pl">${placeIcon(T.type) || esc(T.g)}</span>` : placeIcon(T.type) || esc(T.g);
 
 const TABS = [['map', 'Map'], ['cabin', 'Cabin'], ['you', 'You'], ['bag', 'Bag']];
 function renderTabs() {
@@ -1745,7 +1751,7 @@ function renderMap() {
   } else $('tileinfo').textContent = out ? `You are at the ${E.tileAt(L.x, L.y).n.toLowerCase()}, ${E.where(L.x, L.y).toLowerCase()}.` : 'You are in the cabin.';
 }
 const LEGEND = [
-  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest (green area, big tree per 2×2): chop logs, never runs out'], ['meadow', 'Clearing / meadow (green, no icon): berries, seeds'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
+  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest (green area, big tree per 2×2): chop logs, never runs out'], ['meadow', 'Clearing / meadow (plain green): berry bushes, often an old shed'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
   ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
@@ -1800,6 +1806,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.5.2', 'Fairer start: no noises or traps within 2 blocks of the cabin, and at most one noise per place. Meadows are easier to see in dark mode.'],
   ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas. (0.5.1: the radio mast end goal is gone again. There is no way out: the end is your death.)'],
   ['0.4', 'Claim, farm and fence land next to the cabin. Fight window. Hatchet that wears down. Desktop layout with the map in the middle.'],
   ['0.3', 'Regions and roads, more places, fast travel, shelters, the bike, tutorial with Walt\'s supply crate.'],

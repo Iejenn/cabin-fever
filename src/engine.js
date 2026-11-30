@@ -147,9 +147,14 @@ const Engine = (() => {
     const r = srng(WORLD_SEED, 'rooms', x, y);
     let out = list.map(([n, loot], i) => ({ i, n, loot })).filter(() => r() < 0.85);
     if (!out.length) out = [{ i: 0, n: list[0][0], loot: list[0][1] }];
+    // fair start: no noises or traps within 2 blocks of the cabin, and at most one noise per place
+    const near = Math.abs(x) + Math.abs(y) <= 2; let noise = false;
     for (const room of out) {
       const v = r();
-      room.ev = v < 0.14 ? 'noise' : v < 0.22 && HAS_DOORS.includes(type) ? 'locked' : v < 0.28 ? 'trap' : v < 0.33 ? 'cache' : '';
+      let ev = v < 0.14 ? 'noise' : v < 0.22 && HAS_DOORS.includes(type) ? 'locked' : v < 0.28 ? 'trap' : v < 0.33 ? 'cache' : '';
+      if (near && (ev === 'noise' || ev === 'trap')) ev = '';
+      if (ev === 'noise') { if (noise) ev = ''; noise = true; }
+      room.ev = ev;
     }
     return out;
   }
@@ -928,5 +933,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.2', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
