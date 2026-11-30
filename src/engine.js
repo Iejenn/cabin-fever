@@ -44,7 +44,6 @@ const Engine = (() => {
     fireaxe: { n: 'Fire axe', w: 4, k: 'weapon', dmg: [9, 15] },
     log: { n: 'Log', w: 2, k: 'mat', d: 'Saw it into 2 planks on the sawbench at the cabin.' },
     plank: { n: 'Plank', w: 1, k: 'mat', d: 'Barricades, fences, everything.' },
-    radio: { n: 'Radio part', w: 1, k: 'mat', d: 'A circuit board, a coil, a dial. The old radio mast needs 3 of them.' },
     stone: { n: 'Stone', w: 2, k: 'mat', d: 'For stone walls. Break it at a quarry.' },
     nails: { n: 'Nails', w: 1, k: 'mat', d: 'A rusty handful.' },
     scrap: { n: 'Scrap metal', w: 1, k: 'mat', d: 'For the workbench and the lookout.' },
@@ -110,7 +109,6 @@ const Engine = (() => {
     marsh: { n: 'Marsh', g: ',', w: 0, s: 1, danger: 0.1, loot: [['berries', 2], ['fish', 2], ['scrap', 1]], d: ['Reeds and sucking mud. Every step sounds like a kiss you did not ask for.', 'Mist on black water. Bubbles rise from below. Do not think about why.'] },
     cave: { n: 'Cave', g: 'n', w: 0, s: 2, danger: 0.15, loot: [['scrap', 2], ['jerky', 1], ['whiskey', 1], ['nails', 1], ['stone', 2]], d: ['A dry cave with an old campfire and a sleeping bag. One way in, one way out.', 'Bat droppings, cold air, and scratch marks on the wall counting days. 41.'] },
     sawmill: { n: 'Sawmill', g: 'W', w: 0, s: 3, danger: 0.1, loot: [['plank', 5], ['nails', 4], ['log', 2], ['scrap', 2]], d: ['A huge blade, rusting mid-cut. Sawdust drifts like snow.', 'Logs stacked as high as a house, and a foreman\'s office with the door ajar.'] },
-    mast: { n: 'Old radio mast', g: 'A', w: 0, s: 2, danger: 0.15, loot: [['scrap', 2]], d: ['A rusted mast with a dead red light at the top. A sign: EMERGENCY BAND · RANGER SERVICE. If it worked, somebody might answer.'] },
     tower: { n: 'Cell tower', g: 'T', w: 2, s: 1, loot: [['scrap', 3], ['nails', 3]], d: ['Full bars, finally. Nobody left to call.', 'A tower disguised as a pine tree. It fools nobody, living or dead.'] },
   };
   
@@ -140,7 +138,6 @@ const Engine = (() => {
     barn: [['Hay loft', [['seeds', 1], ['plank', 2]]], ['Stalls', [['nails', 2], ['scrap', 1]]], ['Workshop corner', [['nails', 3], ['shovel', 1]]]],
     marsh: [['Reed beds', [['berries', 2], ['fish', 1]]]],
     cave: [['Entrance', [['stone', 2], ['scrap', 1]]], ['Old camp', [['jerky', 1], ['whiskey', 1], ['nails', 1]]]],
-    mast: [['Equipment shed', [['scrap', 2], ['nails', 2]]], ['Generator hut', [['scrap', 2], ['radio', 1]]]],
     sawmill: [['Log yard', [['log', 3], ['plank', 2]]], ['Saw hall', [['plank', 3], ['nails', 2]]], ["Foreman's office", [['nails', 3], ['scrap', 1]]]],
   };
   const HAS_DOORS = ['logging', 'ranger', 'gas', 'farm', 'quarry', 'summer', 'diner', 'motel', 'hardware', 'trailer', 'barn', 'sawmill', 'chapel'];
@@ -181,7 +178,7 @@ const Engine = (() => {
     shutters: { n: 'Window shutters', cost: { plank: 6, nails: 4, scrap: 4 }, d: 'Heavy shutters. Both windows can now take up to 130.' },
   };
   // Places you can hole up for the night when you are too far from home
-  const SHELTERS = ['ranger', 'chapel', 'farm', 'stand', 'summer', 'gas', 'diner', 'motel', 'barn', 'cave', 'trailer', 'mast'];
+  const SHELTERS = ['ranger', 'chapel', 'farm', 'stand', 'summer', 'gas', 'diner', 'motel', 'barn', 'cave', 'trailer'];
   // ----- Your land: squares next to your base can be claimed once searched out,
   // demolished for materials, turned into a farm or orchard, and fenced in.
   const LAND = {
@@ -265,15 +262,7 @@ const Engine = (() => {
     road: [['road', 30], ['gas', 1.5], ['car', 3], ['bus', 1], ['diner', 1.2], ['motel', 1], ['hardware', 1], ['trailer', 1]],
   };
   const NAMES = { lake: 'Lake shore' };
-  // The season's end goal: an old radio mast far from the cabin (same spot for every player)
-  const MAST = (() => {
-    const r = srng(WORLD_SEED, 'mast'); const dirs = [[1, 1, 'north-east'], [1, -1, 'south-east'], [-1, 1, 'north-west'], [-1, -1, 'south-west']];
-    const [dx, dy, name] = pick(r, dirs); let x = dx * 12, y = dy * 12; while (isRoad(x, y)) x += dx;
-    return { x, y, dir: name };
-  })();
-  const isMast = (x, y) => x === MAST.x && y === MAST.y;
   function tileAt(x, y) {
-    if (isMast(x, y)) { const T = TILES.mast; return { type: 'mast', n: T.n, g: T.g, d: T.d[0], s: ROOMS.mast.length, rooms: ROOMS.mast.map(([n, loot], i) => ({ i, n, loot, ev: '' })), danger: T.danger, road: false, biome: 'hills' }; }
     if (!x && !y) return { type: 'cabin', n: "Walt's cabin", g: '⌂', d: 'Your porch. A rocking chair, a wind chime, and a lot of trees looking back at you.', s: 0, rooms: [], danger: 0, biome: 'forest' };
     const r = srng(WORLD_SEED, 'tile', x, y); const road = isRoad(x, y); const bi = road ? 'road' : biome(x, y);
     // the cabin's own track is a quiet dirt road
@@ -297,7 +286,7 @@ const Engine = (() => {
 
   function newGame(mode = 'survivor', runSeed = Math.random().toString(36).slice(2, 10)) {
     const s = {
-      v: 3, mig: 1, mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
+      v: 3, mig: 2, mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
       def: { door: { n: 'Door', hp: 45, max: 100 }, front: { n: 'Front window', hp: 25, max: 80 }, back: { n: 'Back window', hp: 25, max: 80 } },
       up: {}, stash: [{ id: 'beans', n: 2 }, { id: 'plank', n: 4 }, { id: 'nails', n: 4 }, { id: 'bandage', n: 1 }, { id: 'whiskey', n: 1 }],
       world: {}, loc: { k: 'cabin' }, combat: null, dead: null, deaths: 0, night: null, log: [],
@@ -308,7 +297,6 @@ const Engine = (() => {
       { c: 'info', t: 'You wake up on Uncle Walt\'s couch. Walt is not here. There is a note: "Gone to town for supplies. Back Tuesday. Don\'t touch the whiskey." That was three Tuesdays ago.' },
       { c: 'info', t: 'The door has an old latch. The windows have curtains. That is the entire security system.' },
       { c: 'bad', t: 'They come at night. You have until 20:00 to make this place hold.' },
-      { c: 'info', t: `Walt's map is pinned to the wall. Circled in red, far to the ${MAST.dir}: an old ranger radio mast. If it could be made to work, someone might come.` },
     ];
     return s;
   }
@@ -399,15 +387,6 @@ const Engine = (() => {
   function dawn(s, ev) {
     const w = wx(s);
     if (w !== 'clear') { ev.push(['info', `Weather today: ${WEATHER[w].n.toLowerCase()}. ${WEATHER[w].d}`]); tip(s, ev, 'wx', 'Weather changes every day. Rain: fewer encounters, slower walking, better fishing. Fog: easier sneaking, fewer encounters.'); }
-    // the rescue helicopter comes at dawn, three days after your call
-    const g = s.goal;
-    if (g && g.callDay && dayOf(s.t) >= g.callDay + 3 && !s.dead) {
-      if (s.loc.k === 'woods' && isMast(s.loc.x, s.loc.y)) {
-        s.dead = { cause: 'Rescued by helicopter', final: true, won: true, score: score(s) + 2000, days: dayOf(s.t) };
-        ev.push(['good', 'Rotor blades in the fog. A helicopter drops a rope ladder at the radio mast. You climb. You are going home.']); return;
-      }
-      g.callDay = null; ev.push(['bad', 'At dawn a helicopter circled the radio mast, found nobody, and left. You can call again from the mast.']);
-    }
     const n = s.night;
     if (n) {
       const parts = Object.entries(s.def).filter(([k]) => n.snap[k] !== undefined).map(([k, d]) => `${d.n.toLowerCase()} ${n.snap[k]}→${d.hp}`);
@@ -466,8 +445,6 @@ const Engine = (() => {
     if (!bonus && rng() < 0.15 * (1 - fade(sb, 0.9))) { ev.push(['info', `The ${room.n.toLowerCase()} has been picked over. Nothing useful left.`]); return; }
     const got = []; const n = 1 + bonus + (rng() < cap(0.3 + Math.min(0.35, d * 0.04) + 0.4 * fade(sb, 0.94), 0.9) ? 1 : 0);
     for (let i = 0; i < n; i++) { const id = wpick(rng, room.loot); add(c.inv, id); got.push(id); }
-    // radio parts only turn up far from home (10+ blocks), mostly in buildings
-    if (d >= 10 && BUILT.includes(tileAt(s.loc.x, s.loc.y).type) && rng() < 0.12) { add(c.inv, 'radio'); got.push('radio'); tip(s, ev, 'radio', `A radio part! Three of them can repair the old radio mast to the ${MAST.dir}. Then call for rescue.`); }
     const counts = {}; for (const id of got) counts[id] = (counts[id] || 0) + 1;
     ev.push(['good', `${room.n}: you find ${Object.entries(counts).map(([id, k]) => (k > 1 ? k + '× ' : '') + ITEMS[id].n).join(', ')}.`]);
   }
@@ -526,14 +503,21 @@ const Engine = (() => {
 
   // Convert saves from before rooms existed: mark that many ordinary rooms as searched.
   function migrate(s) {
-    if (!s || s.mig >= 1) return s;
+    if (!s) return s; if (s.mig >= 1) return migrate2(s);
     for (const [k, w] of Object.entries(s.world || {})) {
       if (w.r || !w.u) continue; const [x, y] = k.split(',').map(Number); const T = tileAt(x, y); w.r = {};
       const order = T.rooms.filter((r) => r.ev !== 'noise').concat(T.rooms.filter((r) => r.ev === 'noise'));
       let n = Math.min(w.u, T.rooms.length); for (const r of order) { if (!n) break; w.r[r.i] = true; n--; }
       w.u = Object.keys(w.r).length;
     }
-    s.mig = 1; return s;
+    s.mig = 1; return migrate2(s);
+  }
+  // step 2: the radio mast end goal was removed again; drop leftover radio parts and goal state
+  function migrate2(s) {
+    if (s.mig >= 2) return s;
+    const strip = (l) => { if (!l) return; for (let i = l.length - 1; i >= 0; i--) if (!ITEMS[l[i].id]) l.splice(i, 1); };
+    strip(s.char && s.char.inv); strip(s.stash); for (const w of Object.values(s.world || {})) strip(w.ground);
+    delete s.goal; s.mig = 2; return s;
   }
   function resolve(state, cmd) {
     const s = migrate(clone(state)); const ev = []; const rng = srng(s.rs, s.rc++); s.stats = s.stats || {};
@@ -712,22 +696,6 @@ const Engine = (() => {
         for (const [id, n] of [['beans', 4], ['jerky', 3], ['peaches', 2], ['nails', 10], ['bandage', 2], ['plank', 4]]) add(s.stash, id, n);
         ev.push(['good', 'Under the porch you find a crate with a note in Walt\'s handwriting: "If you made it a night, you\'ll make it a week. Don\'t touch the whiskey." Inside: 4 beans, 3 jerky, 2 peaches, 10 nails, 2 bandages, 4 planks. All in your stash.']);
         break;
-      }
-      case 'repairmast': case 'callrescue': {
-        if (L.k !== 'woods' || !isMast(L.x, L.y) || L.hole) return fail('You need to be at the radio mast.');
-        s.goal = s.goal || {};
-        if (cmd.t === 'repairmast') {
-          if (s.goal.repaired) return fail('The radio already works.');
-          const cost = { radio: 3, scrap: 6, nails: 6 };
-          if (!Object.entries(cost).every(([id, n]) => count(c.inv, id) >= n)) return fail(`You need ${costText(cost)} in your bag.`);
-          for (const [id, n] of Object.entries(cost)) remove(c.inv, id, n);
-          s.goal.repaired = true; tire(s, 10); gain(s, ev, 'carpentry', 15); tick(s, 180, ev, rng);
-          ev.push(['good', 'Three hours of wiring, swearing and climbing. The red light at the top blinks. The radio hisses to life.']); break;
-        }
-        if (!s.goal.repaired) return fail('Repair the radio first.');
-        if (s.goal.callDay) return fail(`Help is coming. Be here at dawn on day ${s.goal.callDay + 3}.`);
-        s.goal.callDay = dayOf(s.t); tick(s, 30, ev, rng);
-        ev.push(['good', `"...copy, survivor. Rescue flight in three days. Be at the mast at dawn on day ${s.goal.callDay + 3}." Static. Three more nights. Hole up here, or come back in time.`]); break;
       }
       case 'takebike': {
         if (L.hole) return fail('Leave the shelter first.');
@@ -917,11 +885,6 @@ const Engine = (() => {
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');
-        if (T.type === 'mast') {
-          const g = s.goal || {};
-          if (!g.repaired) a(`Repair the radio · 3 radio parts, 6 scrap, 6 nails`, { t: 'repairmast' }, ['radio', 'scrap', 'nails'].every((id, j) => count(s.char.inv, id) >= [3, 6, 6][j]) ? 'main' : 'muted', 'here');
-          else if (!g.callDay) a('Call for rescue', { t: 'callrescue' }, 'main', 'here');
-        }
         const cl = s.claims && s.claims[key(L.x, L.y)];
         if (!cl && claimable(s, L.x, L.y)) a('Claim this land', { t: 'claim' }, 'main', 'land');
         if (cl) {
@@ -943,7 +906,6 @@ const Engine = (() => {
 
   function describe(s) {
     const L = s.loc;
-    if (s.dead && s.dead.won) return { title: 'Rescued!', sub: `${MODES[s.mode].n} run`, lines: [`On day ${s.dead.days} a helicopter lifted you off the old radio mast. You made it out of the woods.`, `Final score: ${s.dead.score} (including +2000 for the rescue).`] };
     if (s.dead) return s.dead.final
       ? { title: 'Game over', sub: `${MODES[s.mode].n} run`, lines: [`${s.dead.cause}. You lasted until day ${s.dead.days}.`, `Final score: ${s.dead.score}. Your survivor goes on the Fallen list.`] }
       : { title: 'Out cold', sub: `${MODES[s.mode].n} mode`, lines: [`${s.dead.cause}.`, s.mode === 'survivor' ? 'Your bag stays where you fell. Everything in the cabin stash is safe.' : 'In Scavenger mode you keep everything. The cabin will have had a rough few hours without you.'] };
@@ -958,7 +920,6 @@ const Engine = (() => {
     if (L.hole) return { title: T.n, sub: `Holed up · ${where(L.x, L.y)}`, lines: [`Your barricade: ${w.sh.hp}/${w.sh.max}. If it breaks, something comes in.`, 'Your cabin is on its own tonight. If they break in there, they take food from the stash.', timeLine] };
     const lines = [T.d];
     if (SHELTERS.includes(T.type)) lines.push('You could hole up here for the night (from 18:00).');
-    if (T.type === 'mast') { const g = s.goal || {}; lines.push(!g.repaired ? 'Repair it with 3 radio parts, 6 scrap and 6 nails (radio parts turn up in buildings 10+ blocks from home).' : g.callDay ? `Rescue comes at dawn on day ${g.callDay + 3}. Be here.` : 'The radio works. Call for rescue, then survive three nights and be here at dawn.'); }
     if (L.x || L.y) lines.push(`Discovered by you on day ${w.day}.`);
     if (T.type === 'pines') lines.push('Plenty of trees. You can chop logs here as often as you like.');
     if (T.type === 'lake') lines.push('The fish never run out. Your patience might.');
@@ -967,5 +928,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.0', MAST, WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

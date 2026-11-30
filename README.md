@@ -6,7 +6,7 @@
 
 A text-based survival game in a browser. You wake up in your uncle Walt's cabin, deep in the woods. Walt isn't coming back. Every night the dead come out of the trees, and every night there are more of them.
 
-Scavenge the woods by day, barricade the door and windows before dark, claim the land around the cabin, and find a way out: an old radio mast far to the south-west, if you can get it working.
+Scavenge the woods by day, barricade the door and windows before dark, claim the land around the cabin, and see how long you last. There is no way out: the game ends when you die.
 
 **Play:** online at the link above, or open `index.html` in any browser. No install, no server. Your run saves in the browser; use *Back up or move your save* (You tab) to copy it.
 
@@ -19,7 +19,6 @@ Scavenge the woods by day, barricade the door and windows before dark, claim the
 - **Sneaking.** Enemies that haven't seen you can be snuck past or ambushed.
 - **Survival.** Food, energy and health, with warnings before anything gets dangerous. Shelters (motels, barns, caves…) let you spend a night away from home.
 - **Skills that grow by doing.** Combat, sneaking, scavenging, carpentry, survival and cooking, with no level cap. Tiredness weakens all of them until you sleep.
-- **The way out.** Find 3 radio parts far from home, repair the old radio mast, call for rescue and survive until the helicopter comes.
 - **Three modes.** Scavenger (keep everything when you die), Survivor (your bag stays where you fell, and you lose 10% of your skill XP), Hardcore (one life).
 
 ## Project layout

@@ -195,7 +195,6 @@ details .acts{margin-top:4px}
 @media(min-width:1000px){.mapbar .btn{flex:0 0 auto;min-width:44px;padding:4px 10px}}
 .mapbar .btn:disabled{opacity:.4;cursor:default}
 .mapbar .gap{flex:1}
-.map .goal{box-shadow:inset 0 0 0 3px #d63c23;border-radius:50%;color:#d63c23}
 .map .me{outline:3px solid var(--accent);outline-offset:-3px;color:var(--ink);font-weight:700}
 .map button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .tileinfo{margin:10px 0 0;font-size:15px}
@@ -285,8 +284,7 @@ footer p{margin:0;max-width:70ch}
   <div class="tab" data-tab="you">
     <section class="panel" id="status"></section>
     <section class="panel"><details class="howto"><summary>How to play</summary><div id="howto"></div></details></section>
-    <section class="panel" id="goalp"></section>
-    <section class="panel" id="fallenp" hidden><h3>Hall of fame</h3><ol class="fallen" id="fallen"></ol></section>
+    <section class="panel" id="fallenp" hidden><h3>The Fallen · hardcore</h3><ol class="fallen" id="fallen"></ol></section>
     <section class="panel" id="savep"></section>
   </div>
   <div class="tab" data-tab="bag"><section class="panel" id="bagp"></section></div>
@@ -385,8 +383,7 @@ function act(cmd) {
   if (other) toast(other[1].length > 90 ? other[1].split('. ')[0] + '.' : other[1]);
   // on phones, jump to where the action is: a fight or a death shows on Map, walking in or out switches tab
   if (!wide()) { if ((S.combat && !inFight) || S.dead) tab = 'map'; else if (S.loc.k !== locBefore) tab = S.loc.k === 'cabin' ? 'cabin' : 'map'; }
-  if (S.dead && S.dead.won && !S.dead.recorded) toast('Rescued! You made it out of the woods.', 'tip');
-  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.won ? `Rescued (${E.MODES[S.mode].n})` : S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
+  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
   put(KEY, S); render(true);
 }
 function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; put(KEY, S); render(false); }
@@ -526,7 +523,6 @@ const PLACE = {
   tower: '<path d="M12 10v11M8 21l4-11 4 11M6.5 6.5a7.5 7.5 0 0 1 11 0M9 9a4 4 0 0 1 6 0"/>',
   clearing: '<path d="M3 20h18M6 20c0-3 .6-5.5 2-7M9 20c0-2 .3-3.5 1-4.5M15 20c0-3.5 1-6 3-7.5M18.5 20c0-2-.4-3.5-1.3-4.5"/>',
   marsh: '<path d="M3 21h18M7 21V10M12 21V6M17 21V11M7 10c-.3-2 .4-3.5 1.5-4.5M12 6c.7-1.3 2-2 3.3-1.6M3 17.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0"/>',
-  mast: '<path d="M12 7v14M8 21l4-14 4 14M9.5 15h5M5 5a9.5 9.5 0 0 1 14 0M7.5 7.5a5.5 5.5 0 0 1 9 0"/><circle cx="12" cy="6" r="1"/>',
   summer: '<path d="M5 21V3M5 4h13l-3.5 4L18 12H5"/>',
 };
 const placeIcon = (type) => PLACE[type] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PLACE[type]}</svg>` : '';
@@ -586,7 +582,7 @@ function render(animate) {
   if (S.loc.k === 'cabin' && !S.combat && !S.dead) sc += `<p class="note">Barricading, building, cooking and your stash are on the Cabin tab.</p>${wide() ? '' : '<button class="btn" data-tabbtn="cabin">Open the Cabin tab</button>'}`;
   const box = E.container(S);
   if (box && !box.own && !S.combat) sc += `<div class="boxhead"><h3>${esc(box.label)}</h3>${box.list.length > 1 ? btn('Take all', { t: 'takeall' }, 'sm') : ''}</div><div class="rows">${box.list.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${btn('Take', { t: 'take', id: i.id }, 'sm')}</div>`).join('')}</div>`;
-  if (S.dead && S.lastWords && !S.dead.won) {
+  if (S.dead && S.lastWords) {
     const w = S.lastWords;
     sc += `<div class="dead"><h4>What happened</h4><p>Day ${esc(w.day)}, ${esc(w.time)} · ${esc(w.where)}.</p><p>When you died: food <b>${esc(w.food)}</b>, energy <b>${esc(w.en)}</b>.</p><p>${/Starved/.test(w.cause) ? 'Your food ran out, and an empty stomach costs about 5 health per hour. Eat when the fork icon turns red, and carry food on long trips.' : /exhaustion/.test(w.cause) ? 'Your energy hit 0, which costs health every hour. Sleep every night, at home or in a shelter.' : /ate/.test(w.cause) ? 'Raw fish, berries and unlabelled cans can make you sick. Cook fish on the stove first.' : 'Fights get harder further from home and at night. Heal before you head out, and use Run when a fight goes badly.'}</p></div>`;
   }
@@ -595,7 +591,7 @@ function render(animate) {
   for (const id of ['log', 'log2']) { const el = $(id); el.innerHTML = logHtml; el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
 
   const A = E.actions(S);
-  renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); renderGoal(); placeScene(); measureBars();
+  renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
 }
 
 // --- fights happen in a pop-up window so you cannot miss them; it ends with a short result
@@ -696,12 +692,6 @@ function skillText(k, b) {
     cooking: `Gain it by eating and cooking. Now: food fills +${pct(4 * b)} more, ${pct(90 * fade(b, 0.9))} less chance of getting sick.`,
   }[k];
 }
-// season goal: where the mast is and how far along you are
-function renderGoal() {
-  const g = S.goal || {}, parts = cnt('radio'), M = E.MAST, d = Math.abs(M.x) + Math.abs(M.y);
-  const status = S.dead && S.dead.won ? 'Rescued. You made it out.' : !g.repaired ? `Radio parts: <b>${parts}/3</b> (bag and stash). They turn up in buildings 10+ blocks from home. Then bring 6 scrap and 6 nails.` : g.callDay ? `Help is coming: be at the mast at dawn on <b>day ${g.callDay + 3}</b>. Hole up there for the nights.` : 'The radio works. Go to the mast and call for rescue.';
-  $('goalp').innerHTML = `<h3>The way out</h3><p class="note" style="margin-top:0">Walt circled an old radio mast on his map, about ${d} blocks to the ${M.dir} of the cabin (red circle on the map). Repair it, call for rescue, and survive until the helicopter comes.</p><p>${status}</p>`;
-}
 // save backup: the whole run as a code you can paste somewhere safe, or on another device
 function saveCode() { return 'CF1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
 function readCode(code) { try { const t = code.trim(); if (!t.startsWith('CF1:')) return null; const st = JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); return st && st.v === 3 && st.char && st.world ? E.migrate(st) : null; } catch (e) { return null; } }
@@ -767,7 +757,6 @@ function renderMap() {
   const smallTree = forestSmallTrees(cx, cy, R);
   for (let dy = R; dy >= -R; dy--) for (let dx = -R; dx <= R; dx++) {
     const x = cx + dx, y = cy + dy, wk = S.world[E.key(x, y)], me = !S.dead && x === px && y === py, adj = out && !L.hole && !S.dead && !S.combat && Math.abs(x - px) + Math.abs(y - py) === 1;
-    const isGoal = x === E.MAST.x && y === E.MAST.y;
     const T = wk ? E.tileAt(x, y) : null;
     const done = wk && !['cabin', 'pines', 'lake', 'road'].includes(T.type) && wk.u >= T.s && (wk.salv || !E.BUILT.includes(T.type)) && !wk.body && !wk.bike && !(wk.ground && wk.ground.length);
     // your land: icon by use, outline by fence health (green > 75%, yellow 50–75%, red < 50%)
@@ -795,9 +784,7 @@ function renderMap() {
     // open meadow gets a soft green tint instead of an icon, so the places stand out
     const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    // Walt's map: the radio mast is circled in red even before you get there
-    if (isGoal && !wk) { m += `<button class="goal" data-x="${x}" data-y="${y}" aria-label="Old radio mast (circled on Walt's map), ${esc(E.where(x, y))}">${placeIcon('mast')}</button>`; continue; }
-    m += `<button class="${cls}${isGoal ? ' goal' : ''}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
+    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
   // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
   // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
@@ -830,7 +817,6 @@ const LEGEND = [
   ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
-  ['The way out', ''], ['mast', 'Old radio mast: the season goal (circled red on Walt\'s map)'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
   ['Other', ''], ['×', 'Your dropped bag']];
@@ -882,7 +868,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
-  ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. The radio mast: a way out. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas.'],
+  ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas. (0.5.1: the radio mast end goal is gone again. There is no way out: the end is your death.)'],
   ['0.4', 'Claim, farm and fence land next to the cabin. Fight window. Hatchet that wears down. Desktop layout with the map in the middle.'],
   ['0.3', 'Regions and roads, more places, fast travel, shelters, the bike, tutorial with Walt\'s supply crate.'],
   ['0.2', 'Cabin in the woods: barricades, night attacks, three game modes, skills that grow by doing.'],
