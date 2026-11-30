@@ -204,7 +204,10 @@ details .acts{margin-top:4px}
 .map .k{background:var(--line);color:var(--ink)}
 .map .h{background:var(--wood);color:#fff}
 .map .b{color:var(--accent);font-weight:700}
-.map .adj{box-shadow:inset 0 0 0 2px var(--sup)}
+.map button{position:relative}
+/* squares one step away: a soft light wash (tap to walk) */
+.map .adj{box-shadow:inset 0 0 0 999px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.10))}
+.map .adj::before{content:'';position:absolute;inset:0;border:1px dashed light-dark(rgba(0,0,0,.35),rgba(255,255,255,.4));border-radius:inherit;pointer-events:none}
 .map .done{opacity:.4;background:var(--bg)}
 .map svg{width:70%;height:70%}
 .map svg.rd{width:100%;height:100%;color:light-dark(#8d877b,#5a5e60)}
@@ -230,7 +233,16 @@ details .acts{margin-top:4px}
 @media(min-width:1000px){.mapbar .btn{flex:0 0 auto;min-width:44px;padding:4px 10px}}
 .mapbar .btn:disabled{opacity:.4;cursor:default}
 .mapbar .gap{flex:1}
-.map .me{outline:3px solid var(--accent);outline-offset:-3px;color:var(--ink);font-weight:700}
+.map .me{color:var(--ink);font-weight:700;z-index:2}
+/* you are here: a round yellow ring, a shape and colour nothing else on the map uses */
+.map .me::after{content:'';position:absolute;inset:7%;border:3px solid #ffd23f;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 10px rgba(255,210,63,.7);pointer-events:none;animation:mepulse 1.8s ease-in-out infinite}
+@keyframes mepulse{50%{box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 2px rgba(255,210,63,.2)}}
+@media(prefers-reduced-motion:reduce){.map .me::after{animation:none}}
+.map .forest{background-image:repeating-linear-gradient(135deg,transparent 0 5px,light-dark(rgba(47,74,42,.12),rgba(0,0,0,.18)) 5px 7px)}
+.map .town{background:light-dark(#c9bfae,#3a3632)}
+.map svg.rd.dirt{color:light-dark(#a88760,#7a6146)}
+.map .b{color:var(--accent)}
+.map .post::before{content:'⚑';position:absolute;top:1px;right:3px;font-size:11px;line-height:1;color:#ffd23f;text-shadow:0 0 2px #000}
 .map button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .tileinfo{margin:10px 0 0;font-size:15px}
 .tileinfo .btn{margin-top:8px}
@@ -238,6 +250,8 @@ details .acts{margin-top:4px}
 .legend dt.lh{grid-column:1/-1;background:none;text-align:left;font:600 13px "IBM Plex Sans",sans-serif;color:var(--mute);margin-top:6px}
 .legend dt.f-none{outline:2px dashed #b48b5c;outline-offset:-3px}
 .legend dt.f-good{box-shadow:inset 0 0 0 3px #3f9a4b}.legend dt.f-mid{box-shadow:inset 0 0 0 3px #d9a514}.legend dt.f-bad{box-shadow:inset 0 0 0 3px #d63c23}
+.legend .lgme{display:inline-block;width:14px;height:14px;border:3px solid #ffd23f;border-radius:50%;vertical-align:-3px}
+.legend dt.ladj{background:light-dark(#ece8df,#3c4044);outline:1px dashed light-dark(rgba(0,0,0,.4),rgba(255,255,255,.45));outline-offset:-3px}
 .legend dt.md{background:light-dark(#cdd3b4,#46553a)}
 .legend dt.lk{background:light-dark(#a9cbdc,#1f4256);box-shadow:inset 0 0 0 2px light-dark(#3b6f8c,#6fa7c6)}
 .legend dt svg{width:16px;height:16px;vertical-align:-3px}
@@ -555,7 +569,8 @@ const WATER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 function roadIcon(x, y) {
   const n = E.tileAt(x, y + 1).road, so = E.tileAt(x, y - 1).road, ea = E.tileAt(x + 1, y).road || (x + 1 === 0 && y === 0), we = E.tileAt(x - 1, y).road || (x - 1 === 0 && y === 0);
   const seg = (on, d) => on ? `<path d="${d}"/>` : '';
-  return `<svg class="rd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square" aria-hidden="true">${seg(n, 'M12 12V-2')}${seg(so, 'M12 12v14')}${seg(ea, 'M12 12h14')}${seg(we, 'M12 12H-2')}<circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>`;
+  const lane = E.tileAt(x, y).path;
+  return `<svg class="rd${lane ? ' dirt' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${lane ? 4 : 7}" stroke-linecap="square" aria-hidden="true">${seg(n, 'M12 12V-2')}${seg(so, 'M12 12v14')}${seg(ea, 'M12 12h14')}${seg(we, 'M12 12H-2')}<circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>`;
 }
 // places on a road keep the road drawn underneath, so the network never looks broken
 const SPROUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-4 3-6 7-6 0 4-3 6-7 6zM4 21h16"/></svg>';
@@ -576,6 +591,7 @@ const PLACE = {
   ranger: '<path d="M12 3l2.6 5.2 5.7.8-4.1 4 1 5.7L12 16l-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/>',
   campground: '<path d="M2 20h20M4 20 12 5l8 15M12 20l-3.5-6M12 20l3.5-6"/>',
   orchard: '<circle cx="12" cy="9" r="6"/><path d="M12 15v6M9 21h6M10 8h.01M14 10h.01M12 6h.01"/>',
+  house: '<path d="M3 11l9-7 9 7M5 9.5V21h14V9.5M10 21v-5h4v5M14.5 12h2"/>',
   farm: '<path d="M3 21V11l6-5 6 5v10zM15 21V9a3 3 0 0 1 6 0v12M7 21v-5h4v5"/>',
   barn: '<path d="M3 21V10l9-6 9 6v11zM8 21v-7h8v7M8 14l8 7M16 14l-8 7"/>',
   chapel: '<path d="M12 2v6M9.5 4.5h5M6 21V12l6-4 6 4v9zM10 21v-4a2 2 0 0 1 4 0v4"/>',
@@ -820,7 +836,7 @@ function renderSave() {
     <div class="acts"><button class="btn" id="loadsave">Load this save code</button></div><p class="note" id="savemsg" role="status"></p></details>`;
 }
 function renderBag() {
-  const c = S.char, w = E.weight(c.inv), inCabin = S.loc.k === 'cabin';
+  const c = S.char, w = E.weight(c.inv), inCabin = S.loc.k === 'cabin', box0 = E.container(S), atPost = !!(box0 && box0.post) && !S.dead;
   const bar = (lab, v, max, low, cls = '') => `<div class="bar ${cls}${low ? ' low' : ''}"><span>${esc(lab)}</span><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></b></i><em>${Math.max(0, Math.round(v))}/${max}</em></div>`;
   $('status').innerHTML = `<div class="who">Character ${slot} · ${esc(E.MODES[S.mode].n)}<span>${c.kills} kills · ${Object.keys(S.world).length} spots · score ${E.score(S)}</span></div>` +
     `<button class="btn sm" data-slots="1" style="margin-bottom:8px">Switch character</button>` + bar('Health', c.hp, 100, c.hp < 30) + bar('Food', c.food, 100, c.food < 20) + bar('Energy', c.en, 100, c.en < 25) + bar('Load', w, E.CAP, w > E.CAP) +
@@ -837,7 +853,7 @@ function renderBag() {
     const items = c.inv.filter((i) => E.ITEMS[i.id].k === k); if (!items.length) continue;
     h += `<h4>${lab}</h4><div class="rows">` + items.map((i) => {
       const it = E.ITEMS[i.id], eq = c.weapon === i.id, open = openItem === i.id;
-      const p = (S.dead ? '' : k === 'weapon' ? btn(eq ? 'Unequip' : 'Equip', { t: 'use', id: i.id }, 'sm') : prim[k] ? btn(it.en ? 'Drink' : prim[k], { t: 'use', id: i.id }, 'sm') : '') + (inCabin && !S.dead && i.id !== 'hatchet' ? btn('Stash', { t: 'drop', id: i.id }, 'sm') : '');
+      const p = (S.dead ? '' : k === 'weapon' ? btn(eq ? 'Unequip' : 'Equip', { t: 'use', id: i.id }, 'sm') : prim[k] ? btn(it.en ? 'Drink' : prim[k], { t: 'use', id: i.id }, 'sm') : '') + (inCabin && !S.dead && i.id !== 'hatchet' ? btn('Stash', { t: 'drop', id: i.id }, 'sm') : atPost && i.id !== 'hatchet' ? btn('Store', { t: 'poststore', id: i.id }, 'sm') : '');
       const dur = i.id === 'hatchet' ? E.hatchetDur(c) : null;
       const info = it.dmg ? `${it.dmg[0]}–${it.dmg[1]} damage.` : it.d || '';
       return `<div class="row"><button class="nm" data-item="${esc(i.id)}" aria-expanded="${open}">${esc(it.n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${it.w * i.n} kg${dur !== null ? ` · ${dur}%` : ''}</small>${eq ? '<span class="tag">in hand</span>' : ''}${dur === 0 ? '<span class="tag">broken</span>' : ''}</button>${p}${open && !S.dead ? `<div class="more"><p>${esc(info)}${it.food ? ` Fills ${Array.isArray(it.food) ? it.food.join('–') : it.food}.` : ''}${it.hp ? ` Heals ${it.hp}.` : ''}${it.sick ? ' Might make you sick.' : ''}</p>${!inCabin && i.id !== 'hatchet' ? btn('Drop 1', { t: 'drop', id: i.id }, 'sm') : ''}${inCabin && i.n > 1 ? btn('Stash all ' + lab.toLowerCase(), { t: 'stashall', kinds: [k] }, 'sm') : ''}${i.id === 'hatchet' ? '<p>Walt\'s hatchet never gets lost when you die. It wears down when you chop and fight; repair it in the Cabin tab.</p>' : ''}</div>` : ''}</div>`;
@@ -885,10 +901,7 @@ function renderMap() {
     let fcls = '', bstyle = '';
     // a lake is one body of water: inner edges merge, only the shoreline gets a line
     const lake = (xx, yy) => !!S.world[E.key(xx, yy)] && E.tileAt(xx, yy).type === 'lake';
-    if (wk && T.type === 'pines' && !cl) {
-      fcls = 'woods';
-      bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => forest(x + ddx, y + ddy) ? `border-${side}-width:0` : `border-${side}:2px solid var(--treeline)`).join(';');
-    }
+    if (wk && T.type === 'pines' && !cl) fcls = 'woods';
     if (wk && T.type === 'lake') {
       fcls = 'water';
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => lake(x + ddx, y + ddy) ? `border-${side}-width:0` : `border-${side}:2px solid var(--shore)`).join(';');
@@ -900,9 +913,9 @@ function renderMap() {
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => base(x + ddx, y + ddy) ? `border-${side}-color:transparent;border-${side}-width:0` : `border-${side}:${line}`).join(';');
     }
     // open meadow gets a soft green tint instead of an icon, so the places stand out
-    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
+    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : T.village ? 'k town' : 'k') : '', wk && wk.body ? 'b' : '', wk && wk.post ? 'post' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
+    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (wk && wk.post ? ', your outpost' : '') + (wk && wk.body ? ', your dropped bag' : '') + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? ICON.bag : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
   // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
   // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
@@ -928,17 +941,17 @@ function renderMap() {
       const can = p && p.length && !S.dead && !S.combat && !L.hole;
       $('tileinfo').innerHTML = esc(txt) + (can ? `<br>${btn(`${!x && !y ? 'Travel home' : 'Travel here'} · ${p.length} ${p.length === 1 ? 'block' : 'blocks'} · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'main')}` : L.hole && p ? '<br><small>Leave the shelter to travel.</small>' : '');
     }
-  } else $('tileinfo').textContent = out ? `You are at the ${E.tileAt(L.x, L.y).n.toLowerCase()}, ${E.where(L.x, L.y).toLowerCase()}.` : 'You are in the cabin.';
+  } else $('tileinfo').textContent = !out ? 'You are in the cabin.' : !L.x && !L.y ? 'You are on the porch of the cabin.' : `You are at ${/^(Walt|Camp|Pine)/.test(E.tileAt(L.x, L.y).n) ? '' : 'the '}${E.tileAt(L.x, L.y).n.replace(/^(?!Walt|Camp|Pine)./, (ch) => ch.toLowerCase())}, ${E.where(L.x, L.y).toLowerCase()}.`;
 }
 const LEGEND = [
   ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest (green area, big tree per 2×2): chop logs, never runs out'], ['meadow', 'Clearing / meadow (plain green): berry bushes, often an old shed'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
-  ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
+  ['Villages and roads', ''], ['me', 'You are here (yellow ring)'], ['adj', 'Lighter square: one step away, tap to walk'], ['road', 'Road: always connected, twice as fast'], ['dirt', 'Dirt track: leads off the road to a farm or homestead, also fast'], ['vhouse', 'House: many rooms, big ones (garage, basement) take a few searches · shelter'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['crate', 'Food storage: +150 pantry space'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
-  ['Other', ''], ['×', 'Your dropped bag']];
-$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
+  ['Other', ''], ['bag', 'Your dropped bag'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
+$('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : g === 'adj' ? ' class="ladj"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, vhouse: placeIcon('house'), bag: ICON.bag, me: '<span class="lgme"></span>', adj: '', dirt: '<svg viewBox="0 0 24 24" fill="none" stroke="#a88760" stroke-width="4" aria-hidden="true"><path d="M-2 12h28"/></svg>', road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
 document.addEventListener('click', (e) => {
@@ -991,6 +1004,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.8', 'The woods got a real layout: villages and small towns at road crossings (each shop at most once per village), dirt tracks leading off the road to farms and homesteads, and much more open meadow. New: houses with up to 9 rooms; big rooms like a garage or basement take a few searches (33%, 66%, done). Search everything searches a whole place in one tap and stops if something happens. Loot gets better further out: tools, weapons and first aid kits only turn up 5+ blocks from the cabin, and every 8 blocks gives an extra item per search. Outposts: turn a shelter into an outpost (4 planks, 2 nails) to get a stronger barricade, a stash, and a place you can hole up any time (max 3). Map: a yellow ring shows where you are, lighter squares are one step away, forests have a texture instead of an outline, your dropped bag shows as a bag. Your map starts fresh after this update; your cabin, land, stash and skills stay.'],
   ['0.7.3', 'Finding the bike is clearer: a big pop-up when you find it, a green bike icon at the top, a note in the Bag tab saying what it does, and "by bike" in the bottom bar.'],
   ['0.7.2', 'Nap 1h: rest for an hour during the day (06:00 to 18:00) to get some energy back. The Log tab on phones now stops right above the bottom bar, and the log on desktop is taller.'],
   ['0.7.1', 'Tidier Cabin tab: barricades, land, workshop, build and stash are foldable sections with a one-line summary, and every row is compact with small buttons.'],

@@ -77,3 +77,43 @@ function bot(seed) {
 }
 const days = Array.from({ length: 30 }, (_, i) => bot('bot' + i)).sort((a, b) => a - b);
 console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]}, range ${days[0]}-${days[29]}`);
+
+// 4) world layout v0.8: villages, dirt tracks, houses with deep rooms, no runs of the same special place
+{
+  const counts = {}; let lanes = 0, repeats = 0;
+  for (let y = -40; y <= 40; y++) for (let x = -40; x <= 40; x++) {
+    const T = E.tileAt(x, y); counts[T.type] = (counts[T.type] || 0) + 1; if (T.path && T.type === 'road' && (x || y)) lanes++;
+    if (!T.village && !T.road && !['pines', 'clearing', 'lake', 'marsh', 'cabin', 'house', 'farm', 'barn', 'orchard'].includes(T.type) && (E.tileAt(x - 1, y).type === T.type || E.tileAt(x, y - 1).type === T.type)) repeats++;
+  }
+  assert.ok(counts.house > 50 && lanes > 30, `villages and lanes exist (houses ${counts.house}, lane squares ${lanes})`);
+  assert.ok(repeats < 15, `few runs of the same wild place (${repeats})`);
+  const h = Object.keys(counts).length; assert.ok(h > 20, 'variety');
+  const house = (() => { for (let y = -40; y <= 40; y++) for (let x = -40; x <= 40; x++) { const T = E.tileAt(x, y); if (T.type === 'house' && T.rooms.some((r) => r.dp > 1)) return [x, y]; } })();
+  assert.ok(house, 'a house with a deep room exists');
+  console.log(`world layout: ok (${counts.house} houses, ${lanes} dirt-track squares, ${counts.clearing} meadow squares in 81x81)`);
+}
+
+// 5) search everything, deep rooms, outposts, and the v0.8 map reset for old saves
+{
+  let s = E.newGame('survivor', 'deep'); s.char.en = 100; s.char.food = 100;
+  // put us on a house with a deep room, in the morning
+  let hx, hy; outer: for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const T = E.tileAt(x, y); if (T.type === 'house' && T.rooms.every((r) => r.ev !== 'noise' && r.ev !== 'trap') && T.rooms.some((r) => r.dp > 1)) { hx = x; hy = y; break outer; } }
+  s.loc = { k: 'woods', x: hx, y: hy }; s.world[hx + ',' + hy] = { by: 'you', day: 1, u: 0 };
+  const T = E.tileAt(hx, hy), deep = T.rooms.find((r) => r.dp > 1);
+  let r = E.resolve(s, { t: 'room', i: deep.i }); assert.ok(r.ok); assert.equal(r.s.world[hx + ',' + hy].r[deep.i], 1);
+  assert.ok(r.ev.some(([, t]) => /\(\d+%\)/.test(t)), 'deep room shows progress');
+  r = E.resolve(r.s, { t: 'searchall' }); assert.ok(r.ok, 'search everything runs');
+  const w = r.s.world[hx + ',' + hy]; assert.ok(w.u > 1, 'search everything did several passes');
+  // outpost: hole up in the evening, make it an outpost, store something, come back by day
+  s = r.s; s.combat = null; s.dead = null; s.t = Math.floor(s.t / 1440) * 1440 + 19 * 60; s.char.inv.push({ id: 'plank', n: 6 }, { id: 'nails', n: 3 });
+  r = E.resolve(s, { t: 'holeup' }); assert.ok(r.ok, 'hole up in a house');
+  r = E.resolve(r.s, { t: 'outpost' }); assert.ok(r.ok, 'make outpost'); assert.equal(r.s.world[hx + ',' + hy].sh.max, 150);
+  r = E.resolve(r.s, { t: 'poststore', id: 'plank' }); assert.ok(r.ok); assert.equal(E.container(r.s).list[0].id, 'plank');
+  r = E.resolve(r.s, { t: 'leavehole' }); r.s.t = Math.floor(r.s.t / 1440) * 1440 + 1440 + 10 * 60;
+  r = E.resolve(r.s, { t: 'holeup' }); assert.ok(r.ok, 'outposts can be entered by day');
+  // old save: map is reset, land and position kept
+  const old = E.newGame('survivor', 'old'); old.mig = 2; old.world['5,5'] = { by: 'you', day: 1, u: 2, r: { 0: true } }; old.claims = { '0,1': { use: 'farm' } }; old.world['0,1'] = { by: 'you', day: 1, u: 1, r: { 0: true } };
+  const m = E.migrate(JSON.parse(JSON.stringify(old)));
+  assert.equal(m.mig, 3); assert.ok(!m.world['5,5'], 'old square forgotten'); assert.ok(m.world['0,1'] && m.world['0,0'], 'land kept');
+  console.log('rooms, search everything, outposts, migration: ok');
+}
