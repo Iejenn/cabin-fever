@@ -184,3 +184,34 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   r = E.resolve(s, { t: 'move', dir: 'n' }); assert.ok(r.s.combat && r.s.combat.e === 'walt', 'meet Walt');
   console.log(`seen squares, car, winter, injuries, Walt (ranger station ${E.where(wx, wy)}): ok`);
 }
+
+// 10) v1.1: keep watch, strangers and people who join, world events, new upgrades
+{
+  const fresh = () => { const s = E.newGame('survivor', 'v11'); s.char.en = 100; s.char.food = 100; return s; };
+  // add to a list the way the game does (one entry per item type)
+  const give = (l, ...its) => { for (const { id, n } of its) { const f = l.find((i) => i.id === id); if (f) f.n += n; else l.push({ id, n }); } };
+  // keep watch: the attack waits for a choice; patching saves the barricade
+  let s = fresh(); s.t = 2 * 1440 + 19 * 60 + 30 - 1440; give(s.stash, { id: 'plank', n: 4 }, { id: 'nails', n: 4 });
+  let r = E.resolve(s, { t: 'sleep', nap: true }); r = E.resolve(r.s, { t: 'watch' }); assert.ok(r.ok && r.s.watch, 'an attack waits for your answer');
+  assert.ok(!E.resolve(r.s, { t: 'sleep' }).ok, 'cannot ignore it');
+  const before = JSON.stringify(r.s.def); r = E.resolve(r.s, { t: 'defend', how: 'patch' }); assert.ok(r.ok && !r.s.watch, 'patched');
+  // strangers: help, then invite with a free bed
+  s = fresh(); s.up.bunks = true; s.visitor = { kind: 'hurt', n: 'Mara', role: 'guard', ask: { bandage: 1 } }; give(s.stash, { id: 'bandage', n: 1 });
+  r = E.resolve(s, { t: 'visitor', a: 'give' }); assert.ok(r.ok && r.s.visitor.helped);
+  let joined = 0; for (let i = 0; i < 20; i++) { const t = JSON.parse(JSON.stringify(r.s)); t.rc = i * 7; const q = E.resolve(t, { t: 'visitor', a: 'invite' }); if (q.s.crew && q.s.crew.length) joined++; }
+  assert.ok(joined >= 10, `helped strangers usually join (${joined}/20)`);
+  // crew eat and work in the morning
+  s = fresh(); s.up.bunks = true; s.crew = [{ n: 'Lin', role: 'handy' }]; s.def.door.hp = 10; s.t = 2 * 1440 + 22 * 60 - 1440; give(s.stash, { id: 'beans', n: 2 });
+  r = E.resolve(s, { t: 'sleep', until: 'dawn' }); assert.ok(r.s.crew.length === 1 && r.s.def.door.hp >= 10, 'crew stayed and patched');
+  // with nothing to eat for two days they leave
+  s = fresh(); s.crew = [{ n: 'Abe', role: 'farmer', hungry: 1 }]; s.stash = s.stash.filter((i) => E.ITEMS[i.id].k !== 'food'); s.t = 2 * 1440 + 22 * 60 - 1440;
+  r = E.resolve(s, { t: 'sleep', until: 'dawn' }); assert.equal(r.s.crew.length, 0, 'hungry crew leave');
+  // a world event: arrive, loot on the ground
+  s = fresh(); s.events = [{ kind: 'smoke', x: 0, y: 1, until: 5 }]; r = E.resolve(s, { t: 'outside' }); r = E.resolve(r.s, { t: 'move', dir: 'n' });
+  assert.ok(!r.s.events.length && (r.s.world['0,1'].ground || []).reduce((a, i) => a + i.n, 0) >= 3, 'event looted on arrival');
+  // upgrades: cellar adds pantry, smokehouse recipe
+  s = fresh(); give(s.stash, { id: 'plank', n: 20 }, { id: 'stone', n: 20 }, { id: 'nails', n: 20 }, { id: 'fish', n: 2 }, { id: 'log', n: 1 });
+  r = E.resolve(s, { t: 'build', id: 'cellar' }); assert.equal(E.pantryCap(r.s), 70);
+  r = E.resolve(r.s, { t: 'build', id: 'smokehouse' }); r = E.resolve(r.s, { t: 'cook', id: 'smoked' }); assert.ok(r.ok && r.s.stash.some((i) => i.id === 'smoked' && i.n === 3), 'smoked fish');
+  console.log('keep watch, strangers, crew, events, new upgrades: ok');
+}

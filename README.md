@@ -26,6 +26,10 @@ Scavenge the woods by day, barricade the door and windows before dark, claim the
 - **Winter.** The last week of every 4 weeks: snow, frozen lakes, no harvest, and a log for the fire every night.
 - **Injuries.** Sprains, cuts that get infected, fevers. Bandages, painkillers and first aid kits treat them.
 - **Walt's trail.** Nine notebook pages, further and further out, lead to where Walt went.
+- **Nights you play.** Keep watch instead of sleeping and choose how to meet each attack: brace, patch or fight them off through a gap.
+- **People.** From about day 8 strangers knock: help them, trade, or ask them to join (bunk beds needed). Guards, farmers, scavengers and handymen live at the cabin and eat every day.
+- **World events.** Crashes, gunshots and smoke get marked on your map for a day or two; notes point to hidden stashes.
+- **Sound.** Wind, birds, crickets, rain, thumps at the walls, a heartbeat when you're hurt. All generated in the browser, off by default.
 - **Up to 3 characters,** each with its own mode, woods and cabin.
 - **Three modes.** Scavenger (keep everything when you die), Survivor (your bag stays where you fell, and you lose 10% of your skill XP), Hardcore (one life).
 

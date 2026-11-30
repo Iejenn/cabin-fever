@@ -254,6 +254,12 @@ details .acts{margin-top:4px}
 .map .hascar::after,.map .walt::after{position:absolute;bottom:1px;right:2px;font:700 11px 'IBM Plex Sans',sans-serif;line-height:1;padding:1px 3px;border-radius:3px;pointer-events:none}
 .map .hascar::after{content:'CAR';background:#f3d27a;color:#1c1e1d}
 .map .walt::after{content:'?';background:#d63c23;color:#fff;font-size:12px}
+.map .event{overflow:visible;z-index:3}
+.map .event::after{content:'?';position:absolute;inset:18%;display:grid;place-items:center;background:light-dark(#e08a3a,#f3d27a);color:#1c1e1d;border-radius:50%;font:700 14px 'IBM Plex Sans',sans-serif;pointer-events:none}
+.map .event::before{content:'';position:absolute;inset:-90%;border:3px dashed light-dark(#c2621f,#f3d27a);background:light-dark(rgba(194,98,31,.08),rgba(243,210,122,.08));border-radius:50%;pointer-events:none;animation:evpulse 2.4s ease-in-out infinite}
+.map .event.seen{opacity:1;filter:none}
+@keyframes evpulse{50%{opacity:.35;transform:scale(.92)}}
+@media(prefers-reduced-motion:reduce){.map .event::before{animation:none}}
 .map .me.hascar::after{content:'';inset:7%;border:3px solid #ffd23f;border-radius:50%;background:none;padding:0}
 .map .post::before{content:'⚑';position:absolute;top:1px;right:3px;font-size:11px;line-height:1;color:#ffd23f;text-shadow:0 0 2px #000}
 .map button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
@@ -295,6 +301,8 @@ details .acts{margin-top:4px}
 .runover .btn{width:100%;margin-top:6px}
 .overbg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
 .overbg[hidden]{display:none}
+.runover.visit{border-color:var(--wood)}
+.runover.visit .btn{margin-top:8px}
 .runover.pop{width:min(440px,100%);max-height:90vh;overflow:auto;margin:0;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #savep textarea{width:100%;font:14px/1.4 'IBM Plex Mono',monospace;margin:10px 0;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
 #savep .acts{margin-top:8px}
@@ -330,6 +338,9 @@ details .acts{margin-top:4px}
 .clock .hurt{background:none;border:0;padding:0 2px;color:#ff8a6b;cursor:pointer;display:inline-flex;vertical-align:middle}
 .clock .hurt svg{width:18px;height:18px}
 .clock .winter{margin-left:6px;font-size:12px;padding:1px 6px;border-radius:8px;background:#dfe8ef;color:#2b3a46;vertical-align:2px}
+.sndbtn{background:none;border:0;color:var(--mute);width:40px;height:40px;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.sndbtn.on{color:#f3d27a}
+.sndbtn svg{width:22px;height:22px}
 /* toast + sheet */
 .toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;display:grid;gap:8px;width:min(92vw,520px);pointer-events:none}
 .toast{background:#e9e4d8;color:#1c1e1d;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:600;text-align:center;animation:in .25s ease-out}
@@ -358,7 +369,7 @@ footer p{margin:0;max-width:70ch}
 <body>
 <div class="topbar">
   <div class="head"><h1>Cabin Fever</h1>
-    <div class="hud"><div class="clock" id="clock"></div><div class="meters" id="meters"></div><div class="load" id="load" hidden></div></div>
+    <div class="hud"><div class="clock" id="clock"></div><div class="meters" id="meters"></div><div class="load" id="load" hidden></div><button class="sndbtn" id="sndbtn" aria-label="Sound off" title="Sound"></button></div>
   </div>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Game screens"></nav>
 </div>
@@ -397,6 +408,7 @@ footer p{margin:0;max-width:70ch}
 <div class="sheetbg" id="newsbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newst"><h2 id="newst">What's new</h2><div id="news"></div><div class="acts"><button class="btn main" id="newsok">Close</button></div></div></div>
 <div class="sheetbg fightbg" id="fightbg" hidden><div class="sheet" id="fight" role="dialog" aria-modal="true" aria-label="Fight"></div></div>
 <div class="overbg" id="overbg" hidden></div>
+<div class="overbg" id="visitbg" hidden></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <div class="sheetbg" id="sheetbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheett"><h2 id="sheett"></h2><p id="sheetp"></p><div class="acts"><button class="btn" id="sheetno">Cancel</button><button class="btn danger" id="sheetyes">Do it anyway</button></div></div></div>
 <script>
@@ -456,6 +468,63 @@ function toast(t, cls = '') {
 }
 function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
+// ---- Sound: everything is generated in the browser (Web Audio), no audio files.
+// Background: wind, birds by day, crickets and an owl at night, rain on rainy days. Effects: thumps at the walls,
+// breaking wood, a knock at the door, growls, hits, the car, and a heartbeat when you are badly hurt. Off by default.
+const SND = {
+  on: get('cabin-fever-sound') === 1, ctx: null, bus: null, amb: {}, beat: null, next: 0,
+  start() {
+    if (this.ctx) return; const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    this.ctx = new C(); this.bus = this.ctx.createGain(); this.bus.gain.value = 0.7; this.bus.connect(this.ctx.destination);
+    const len = this.ctx.sampleRate * 2, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } this.brown = buf;
+    const wb = this.ctx.createBuffer(1, len, this.ctx.sampleRate), wd = wb.getChannelData(0); for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1; this.white = wb;
+    const loop = (b, type, freq, gain) => { const src = this.ctx.createBufferSource(); src.buffer = b; src.loop = true; const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = this.ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(this.bus); src.start(); return { g, f, base: gain }; };
+    this.amb.wind = loop(this.brown, 'lowpass', 500, 0.35); this.amb.rain = loop(this.white, 'highpass', 1500, 0.09);
+    setInterval(() => this.tickAmb(), 700);
+  },
+  set(v) { this.on = v; put('cabin-fever-sound', v ? 1 : 0); if (v) { this.start(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); } if (this.ctx) this.bus.gain.setTargetAtTime(v ? 0.7 : 0, this.ctx.currentTime, 0.2); this.mood(); drawSnd(); },
+  // background follows the time of day, weather and season
+  mood() {
+    if (!this.ctx || !S) return; const t = this.ctx.currentTime, night = E.isNight(S.t), w = E.wx(S), winter = E.isWinter(E.dayOf(S.t)), inside = S.loc.k === 'cabin' || S.loc.hole;
+    this.amb.wind.g.gain.setTargetAtTime(this.on ? (winter ? 0.5 : 0.28) * (inside ? 0.6 : 1) : 0, t, 1.5); this.amb.wind.f.frequency.setTargetAtTime(winter ? 800 : 450, t, 2);
+    this.amb.rain.g.gain.setTargetAtTime(this.on && w === 'rain' ? 0.09 : 0, t, 1.5);
+    const low = S && !S.dead && S.char.hp <= 25; if (low && !this.beat) this.beat = setInterval(() => this.heart(), 1100); if (!low && this.beat) { clearInterval(this.beat); this.beat = null; }
+  },
+  tickAmb() {
+    if (!this.on || !this.ctx || !S || S.dead) return; const night = E.isNight(S.t), winter = E.isWinter(E.dayOf(S.t)), r = Math.random();
+    if (!night && !winter && E.wx(S) !== 'rain' && r < 0.12) this.bird();
+    if (night && !winter && r < 0.35) this.cricket();
+    if (night && r > 0.985) this.owl();
+  },
+  env(node, t, a, peak, dur) { node.gain.setValueAtTime(0.0001, t); node.gain.exponentialRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + dur); },
+  tone(type, f0, f1, dur, peak, delay = 0) { if (!this.ctx) return; const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(g); g.connect(this.bus); this.env(g, t, 0.01, peak, dur); o.start(t); o.stop(t + dur + 0.05); },
+  noise(type, freq, dur, peak, delay = 0, q = 1) { if (!this.ctx) return; const t = this.ctx.currentTime + delay, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); src.buffer = this.white; f.type = type; f.frequency.value = freq; f.Q.value = q; src.connect(f); f.connect(g); g.connect(this.bus); this.env(g, t, 0.005, peak, dur); src.start(t, Math.random()); src.stop(t + dur + 0.05); },
+  bird() { const f = 2400 + Math.random() * 1600; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone('sine', f, f * 1.3, 0.08, 0.03, i * 0.12); },
+  cricket() { for (let i = 0; i < 3; i++) this.tone('square', 4200, 4300, 0.03, 0.006, i * 0.06); },
+  owl() { this.tone('sine', 420, 380, 0.35, 0.05); this.tone('sine', 400, 360, 0.6, 0.05, 0.5); },
+  heart() { if (!this.on) return; this.tone('sine', 70, 50, 0.12, 0.25); this.tone('sine', 65, 45, 0.12, 0.18, 0.22); },
+  thump() { this.tone('sine', 90, 40, 0.25, 0.4); this.noise('lowpass', 300, 0.2, 0.25); },
+  crack() { this.noise('highpass', 1800, 0.35, 0.35); this.noise('bandpass', 600, 0.25, 0.3, 0.05, 3); this.tone('triangle', 200, 80, 0.2, 0.15); },
+  knock() { for (let i = 0; i < 3; i++) { this.tone('sine', 160, 90, 0.1, 0.35, i * 0.22); this.noise('bandpass', 900, 0.06, 0.15, i * 0.22, 4); } },
+  growl() { if (!this.ctx) return; const t = this.ctx.currentTime, o = this.ctx.createOscillator(), l = this.ctx.createOscillator(), lg = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 75; l.frequency.value = 13; lg.gain.value = 18; l.connect(lg); lg.connect(o.frequency); f.type = 'lowpass'; f.frequency.value = 420; o.connect(f); f.connect(g); g.connect(this.bus); this.env(g, t, 0.15, 0.12, 1.1); o.start(t); l.start(t); o.stop(t + 1.2); l.stop(t + 1.2); },
+  hit() { this.noise('lowpass', 900, 0.12, 0.4); this.tone('sine', 120, 60, 0.1, 0.3); },
+  engine() { for (let i = 0; i < 6; i++) this.tone('sawtooth', 48 + i * 2, 52 + i * 2, 0.12, 0.05, i * 0.1); },
+  good() { this.tone('triangle', 660, 0, 0.12, 0.05); this.tone('triangle', 990, 0, 0.18, 0.04, 0.1); },
+  // pick sounds from what just happened
+  react(ev, cmd, took) {
+    if (!this.on || !this.ctx) return; const txt = ev.map(([, t]) => t).join(' ');
+    if (/gives way|goes down|forces its way|climbs in/.test(txt)) this.crack();
+    else if (/Scratching|Thumping|weight at|THUMP|scrap(e|ing) at|bang/i.test(txt)) this.thump();
+    if (/^Knock knock|Knock knock/.test(txt)) this.knock();
+    if (ev.some(([c]) => c === 'alert') && /appears|lurches|charges|turns around|is on you|out of the trees|steps out/i.test(txt)) this.growl();
+    if (took > 0) this.hit();
+    if (cmd.t === 'move' && S.loc.car) this.engine();
+    if (/an old bike|It runs!|A page from Walt|Right where the note/.test(txt)) this.good();
+    this.mood();
+  },
+};
+function drawSnd() { const b = $('sndbtn'); if (!b) return; b.innerHTML = SND.on ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'; b.setAttribute('aria-label', SND.on ? 'Sound on, tap to mute' : 'Sound off, tap to turn on'); b.classList.toggle('on', SND.on); }
 function act(cmd) {
   const locBefore = S.loc.k, before = S.log.length, hp0 = S.char.hp, foe0 = S.combat ? S.combat.hp : null, inFight = !!S.combat;
   const res = E.resolve(S, cmd); S = res.s;
@@ -468,6 +537,7 @@ function act(cmd) {
   // combat numbers for the fight view
   lastHit = (cmd.t === 'attack' || inFight) ? { dealt: foe0 !== null ? Math.max(0, foe0 - (S.combat ? S.combat.hp : 0)) : 0, took: Math.max(0, hp0 - S.char.hp) } : null;
   if (hp0 - S.char.hp > 0) buzz(hp0 - S.char.hp > 8 ? [40, 30, 60] : 40);
+  SND.react(res.ev, cmd, Math.max(0, hp0 - S.char.hp));
   const alert = res.ev.filter(([c]) => c === 'alert');
   const big = res.ev.filter(([c, t]) => /is now level|^Dawn|^Night falls|gives way|goes down\.|You die/.test(t));
   pulse = alert.map(([, t]) => /food|starv|hungry/i.test(t) ? 'food' : /energy|exhaust/i.test(t) ? 'en' : /health|hurt/i.test(t) ? 'hp' : '').filter(Boolean);
@@ -524,7 +594,15 @@ function sky(st) {
   g += `<rect x="${cx}" y="${cy}" width="${cw}" height="80" fill="${wall}"/>`;
   for (let i = 0; i < 5; i++) g += `<line x1="${cx}" y1="${cy + 8 + i * 16}" x2="${cx + cw}" y2="${cy + 8 + i * 16}" stroke="#000" stroke-opacity=".22" stroke-width="2"/>`;
   g += `<polygon points="${cx - 16},${cy + 2} ${cx + cw / 2},${cy - 52} ${cx + cw + 16},${cy + 2}" fill="${roof}"/><rect x="${cx + cw - 42}" y="${cy - 52}" width="16" height="34" fill="${roof}"/>`;
-  if (!night) g += `<path d="M${cx + cw - 34} ${cy - 56}q-8 -14 4 -26q10 -10 0 -22" stroke="#d8d2c4" stroke-width="5" fill="none" opacity=".45"/>`;
+  const winter = E.isWinter(E.dayOf(st.t)), fire = !night || (winter && st.night && st.night.warm);
+  if (fire) g += `<path d="M${cx + cw - 34} ${cy - 56}q-8 -14 4 -26q10 -10 0 -22" stroke="#d8d2c4" stroke-width="5" fill="none" opacity=".45"/>`;
+  // what you have built shows up around the cabin
+  const U = st.up || {}, wood = night ? '#2a2018' : '#5a432c';
+  if (U.bunks2) g += `<rect x="${cx - 74}" y="${cy + 30}" width="74" height="50" fill="${wall}"/><polygon points="${cx - 82},${cy + 34} ${cx},${cy + 6} ${cx},${cy + 34}" fill="${roof}"/><rect x="${cx - 54}" y="${cy + 44}" width="22" height="18" fill="${night ? (st.loc.k === 'cabin' ? '#c98a3a' : '#111') : '#2b2b2b'}"/>`;
+  if (U.smokehouse) g += `<rect x="${cx - 190}" y="${cy + 40}" width="40" height="40" fill="${wood}"/><polygon points="${cx - 196},${cy + 42} ${cx - 170},${cy + 22} ${cx - 144},${cy + 42}" fill="${roof}"/>${fire ? `<path d="M${cx - 170} ${cy + 18}q-6 -10 3 -18q7 -8 0 -16" stroke="#d8d2c4" stroke-width="4" fill="none" opacity=".4"/>` : ''}`;
+  if (U.sawbench) g += `<path d="M${cx - 132} 230l8 -22l8 22M${cx - 108} 230l8 -22l8 22" stroke="${roof}" stroke-width="4" fill="none"/><rect x="${cx - 136}" y="206" width="48" height="6" fill="${wood}"/>`;
+  if (U.barrel) g += `<rect x="${cx + cw + 2}" y="204" width="20" height="26" rx="4" fill="${wood}"/><path d="M${cx + cw + 2} 212h20M${cx + cw + 2} 222h20" stroke="${roof}" stroke-width="2"/>`;
+  if (U.cellar) g += `<polygon points="${cx + cw - 30},230 ${cx + cw - 24},220 ${cx + cw - 4},220 ${cx + cw + 2},230" fill="${roof}"/>`;
   const D = st.def, inside = st.loc.k === 'cabin' && !st.dead;
   const win = (x, d) => { const lit = night && inside && d.hp > 0; return `${lit ? `<rect x="${x - 4}" y="${cy + 18}" width="42" height="38" fill="#ffa040" opacity=".5" filter="url(#gl)"/>` : ''}<rect x="${x}" y="${cy + 22}" width="34" height="30" fill="${lit ? '#ffb45a' : night ? '#1c2328' : '#9aa7a8'}"/>${planks(x, cy + 22, 34, 30, d.hp)}`; };
   g += win(cx + 16, D.front) + win(cx + cw - 50, D.back);
@@ -533,6 +611,9 @@ function sky(st) {
   if (st.up.garden) for (let i = 0; i < 6; i++) g += `<path d="M${cx - 80 + i * 10} 232q2 -10 6 -12" stroke="#6f8f4a" stroke-width="3" fill="none"/>`;
   if (D.fence) { const ok = D.fence.hp > 0; for (let i = 0; i < 16; i++) { const x = cx - 110 + i * 25; if (!ok && i % 3 === 1) continue; g += `<rect x="${x}" y="${ok || i % 2 ? 200 : 214}" width="7" height="${ok || i % 2 ? 36 : 22}" fill="${roof}"/>`; } if (ok) g += `<rect x="${cx - 112}" y="210" width="400" height="5" fill="${roof}"/>`; }
   if (!inside && !st.dead && st.loc.k === 'woods' && !st.loc.x && !st.loc.y) g += `<circle cx="${cx + 120}" cy="${cy + 52}" r="5" fill="${night ? '#ccc' : '#222'}"/><rect x="${cx + 116}" y="${cy + 57}" width="8" height="20" rx="3" fill="${night ? '#ccc' : '#222'}"/>`;
+  if (U.alarm) { g += `<path d="M${cx - 112} 206q200 10 400 0" stroke="#999" stroke-width="1.5" fill="none"/>`; for (let i = 0; i < 9; i++) g += `<rect x="${cx - 100 + i * 44}" y="${207 + (i % 2) * 2}" width="5" height="7" fill="#aab"/>`; }
+  if (!night && st.crew && st.crew.length) st.crew.slice(0, 4).forEach((p, i) => { const x = cx + 20 + i * 18, col = ['#7a3b2e', '#2e4a7a', '#4a6a2e', '#6a4a7a'][i]; g += `<circle cx="${x}" cy="${cy + 60}" r="5" fill="#2a211a"/><rect x="${x - 5}" y="${cy + 65}" width="10" height="16" rx="3" fill="${col}"/>`; });
+  if (winter) g += `<polygon points="${cx - 16},${cy + 2} ${cx + cw / 2},${cy - 52} ${cx + cw + 16},${cy + 2} ${cx + cw + 4},${cy - 4} ${cx + cw / 2},${cy - 44} ${cx - 4},${cy - 4}" fill="#eef2f4" opacity=".9"/><rect y="226" width="1200" height="14" fill="#e6ebee" opacity=".85"/>`;
   $('sky').innerHTML = g + '</svg>';
 }
 
@@ -743,7 +824,7 @@ function render(animate) {
   for (const id of ['log']) { const el = $(id); el.innerHTML = logHtml; fitLog(); el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
 
   const A = E.actions(S);
-  renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
+  drawSnd(); renderDock(A); renderVisit(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
 }
 
 // --- fights happen in a pop-up window so you cannot miss them; it ends with a short result
@@ -769,6 +850,18 @@ function renderFight(D) {
   bg.hidden = true;
 }
 // --- bottom dock: only the things you press all the time
+// someone at the door (or found out in the woods): a pop-up with your choices
+let visitHidden = false;
+function renderVisit(A) {
+  const v = S && !S.dead && !S.combat && !S.watch && S.visitor;
+  if (!v) { $('visitbg').hidden = true; visitHidden = false; return; }
+  if (visitHidden) { $('visitbg').hidden = true; return; }
+  const said = (S.log || []).slice().reverse().find((l) => /^Knock knock|groans behind/.test(l.t));
+  const role = E.ROLES[v.role], beds = E.beds(S), used = (S.crew || []).length;
+  const opts = A.filter((a) => a.cmd.t === 'visitor').map((a) => btn(esc(a.label), a.cmd, a.kind || '')).join('');
+  $('visitbg').hidden = false;
+  $('visitbg').innerHTML = `<div class="runover pop visit" role="dialog" aria-modal="true" aria-label="${esc(v.n)}"><h3>${esc(v.n)}${v.out ? '' : ' at the door'}</h3><p>${esc(said ? said.t.replace(/^Knock knock\. /, '') : '')}</p>${v.kind !== 'trader' && !v.out ? `<p class="note">If they join: ${esc(role.n.toLowerCase())}. ${esc(role.d)} Beds: ${used}/${beds}.${beds ? '' : ' Build bunk beds to take people in.'}</p>` : ''}${v.helped ? '<p class="note">You helped. They are more likely to stay if you ask.</p>' : ''}${opts}<button class="btn" data-hidevisit="1">Decide later</button></div>`;
+}
 function renderDock(A) {
   const c = S.char, L = S.loc, night = E.isNight(S.t), ud = E.untilDark(S.t);
   let info = '', row = '';
@@ -777,16 +870,27 @@ function renderDock(A) {
     // the fight itself is in the pop-up window; the bar just reopens it
     row = `<button class="btn danger" data-showfight="1">Back to the fight</button>`;
     info = '<span>Fighting</span>';
+  } else if (S.watch) {
+    // keeping watch and they are here: brace, patch or fight (full text in the pop-up and under Here)
+    const pick3 = (how) => A.find((a) => a.cmd.t === 'defend' && a.cmd.how === how);
+    const f = pick3('fight'), pt = pick3('patch');
+    row = btn('Brace', { t: 'defend', how: 'brace' }, 'main') + btn('Patch', { t: 'defend', how: 'patch' }, pt && pt.kind === 'muted' ? 'muted' : 'main') + btn(`Fight ${(f.label.match(/\((\d+%)\)/) || [])[1] || ''}`, { t: 'defend', how: 'fight' }, 'danger');
+    info = '<span class="warn">They are at the walls!</span><span>Keeping watch</span>';
+  } else if (S.visitor) {
+    row = `<button class="btn main" data-showvisit="1">Answer</button>`;
+    info = `<span class="warn">${esc(S.visitor.n)} is waiting</span><span></span>`;
   } else if (L.k === 'cabin') {
     // sleep 8h, plus a 1-hour nap by day or the 06:00 alarm in the evening/night (06:00 at most 12h away)
     const dawn = E.untilDawn(S.t);
-    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn('Outside', { t: 'outside' });
-    if (!wide() && tab !== 'cabin') row += `<button class="btn" data-tabbtn="cabin">Build &amp; fix</button>`;
+    const hh = +E.clock(S.t).slice(0, 2), dark = hh >= 18 || hh < 6;
+    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + (dark ? btn('Watch 1h', { t: 'watch' }) : btn('Outside', { t: 'outside' }));
+    if (!wide() && tab !== 'cabin') row += `<button class="btn" data-tabbtn="cabin">${dark ? 'Cabin' : 'Build &amp; fix'}</button>`;
     info = `<span>${night ? 'Night. They hit every hour until 06:00.' : `Dark in ${fmt(ud)}`}</span><span>Energy ${Math.round(c.en)}</span>`;
   } else if (L.hole) {
     // holed up in a shelter: same sleep choices as the cabin, plus leave
     const sh = S.world[E.key(L.x, L.y)].sh, dawn = E.untilDawn(S.t);
-    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn(S.world[E.key(L.x, L.y)].cabin ? 'Outside' : 'Leave', { t: 'leavehole' });
+    const hh = +E.clock(S.t).slice(0, 2), dark = hh >= 18 || hh < 6;
+    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + (dark ? btn('Watch 1h', { t: 'watch' }) : '') + btn(S.world[E.key(L.x, L.y)].cabin ? 'Outside' : 'Leave', { t: 'leavehole' });
     info = `<span class="${sh.hp < 20 ? 'warn' : ''}">${S.world[E.key(L.x, L.y)].cabin ? 'Your cabin' : 'Holed up'} · barricade ${sh.hp}/${sh.max}</span><span>${night ? 'Night' : `Dark in ${fmt(ud)}`}</span>`;
   } else {
     const d = Math.abs(L.x) + Math.abs(L.y), hp_ = E.pathTo(S, 0, 0), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = !L.x && !L.y;
@@ -861,6 +965,14 @@ function renderCabin(A) {
       h += sec('build', 'Build', `${ready} affordable · ${bl.length - ready} more`, body);
     }
   }
+
+  // people living at the cabin
+  { const crew = S.crew || [], beds = E.beds(S);
+    if (crew.length || beds) {
+      body = crew.length ? `<div class="crows">${crew.map((p) => `<div class="crow"><span>${esc(p.n)}<small>${esc(E.ROLES[p.role].n)} · ${esc(E.ROLES[p.role].d)}${p.hungry ? ' · <b>went hungry</b>' : ''}</small></span>${inside ? btn('Send away', { t: 'dismiss', n: p.n }, 'sm') : '<span></span>'}</div>`).join('')}</div>` : '<p class="empty">Nobody yet. From about day 8, strangers knock while you are home: help them, then ask them to stay.</p>';
+      body += `<p class="note">Each person eats 1 food from the stash every morning. Two hungry days and they leave.</p>`;
+      h += sec('crew', 'People', `${crew.length}/${beds} beds${crew.some((p) => p.hungry) ? ' · someone is hungry' : ''}`, body, crew.some((p) => p.hungry));
+    } }
 
   // stash
   const items = S.stash.reduce((a, i) => a + i.n, 0);
@@ -984,9 +1096,9 @@ function renderMap() {
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => base(x + ddx, y + ddy) ? `border-${side}-color:transparent;border-${side}-width:0` : `border-${side}:${line}`).join(';');
     }
     // open meadow gets a soft green tint instead of an icon, so the places stand out
-    const cls = [wk ? (!x && !y || wk.cabin ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : T.village ? 'k town' : 'k') : '', wk && wk.body ? 'b' : '', wk && wk.post && !wk.cabin ? 'post' : '', wk && wk.seen ? 'seen' : '', S.car && S.car.x === x && S.car.y === y && (x || y) ? 'hascar' : '', waltMark(x, y) ? 'walt' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
+    const cls = [wk ? (!x && !y || wk.cabin ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : T.village ? 'k town' : 'k') : '', wk && wk.body ? 'b' : '', wk && wk.post && !wk.cabin ? 'post' : '', wk && wk.seen ? 'seen' : '', S.car && S.car.x === x && S.car.y === y && (x || y) ? 'hascar' : '', waltMark(x, y) ? 'walt' : '', (S.events || []).some((q) => q.x === x && q.y === y) ? 'event' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (wk && wk.seen ? ', seen from a distance, not visited yet' : '') + (S.car && S.car.x === x && S.car.y === y ? `, your car (fuel ${S.car.fuel})` : '') + (waltMark(x, y) ? ', where Walt went' : '') + (wk && wk.cabin ? ', your cabin' : wk && wk.site ? `, your cabin, step ${wk.site} of 3 built` : wk && wk.post ? ', your outpost' : '') + (wk && wk.body ? ', your dropped bag' : '') + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.cabin ? HOUSE : wk.site ? `<span class="site">${wk.site}/3</span>` : wk.body ? ICON.bag : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
+    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (wk && wk.seen ? ', seen from a distance, not visited yet' : '') + (S.car && S.car.x === x && S.car.y === y ? `, your car (fuel ${S.car.fuel})` : '') + (waltMark(x, y) ? ', where Walt went' : '') + ((S.events || []).find((q) => q.x === x && q.y === y) ? `, ${E.EVENTS[S.events.find((q) => q.x === x && q.y === y).kind].n.toLowerCase()} (you heard something here)` : '') + (wk && wk.cabin ? ', your cabin' : wk && wk.site ? `, your cabin, step ${wk.site} of 3 built` : wk && wk.post ? ', your outpost' : '') + (wk && wk.body ? ', your dropped bag' : '') + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.cabin ? HOUSE : wk.site ? `<span class="site">${wk.site}/3</span>` : wk.body ? ICON.bag : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
   // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
   // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
@@ -1001,7 +1113,7 @@ function renderMap() {
   $('map').innerHTML = m + big;
   if (tileSel) {
     const [x, y] = tileSel, wk = S.world[E.key(x, y)];
-    if (!wk && S.seen && S.seen[E.key(x, y)]) { const T = E.tileAt(x, y), p = E.pathTo(S, x, y), can = p && p.length && !S.dead && !S.combat && !L.hole; $('tileinfo').innerHTML = esc(`${T.n} · ${E.where(x, y)}. Seen from a distance, not visited yet.${waltMark(x, y) ? ' This is where Walt went.' : ''}`) + (can ? `<br>${btn(`Travel here · ${p.length} ${p.length === 1 ? 'block' : 'blocks'} · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'main')}` : ''); }
+    if (!wk && S.seen && S.seen[E.key(x, y)]) { const T = E.tileAt(x, y), p = E.pathTo(S, x, y), can = p && p.length && !S.dead && !S.combat && !L.hole, evq = (S.events || []).find((q) => q.x === x && q.y === y); $('tileinfo').innerHTML = esc(`${evq ? `${E.EVENTS[evq.kind].n}! ` : ''}${T.n} · ${E.where(x, y)}. ${evq ? (evq.kind === 'stash' ? 'The note said there is a stash here.' : `You heard something here. ${evq.until > E.dayOf(S.t) ? 'Get there by tomorrow' : 'Get there today'}, before someone else does.`) : 'Seen from a distance, not visited yet.'}${waltMark(x, y) ? ' This is where Walt went.' : ''}`) + (can ? `<br>${btn(`Travel here · ${p.length} ${p.length === 1 ? 'block' : 'blocks'} · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'main')}` : ''); }
     else if (!wk) $('tileinfo').textContent = `Unexplored · ${E.where(x, y)}. Nobody has been there yet.`;
     else {
       const T = E.tileAt(x, y), left = Math.max(0, T.s - wk.u), p = E.pathTo(S, x, y), cl = S.claims && S.claims[E.key(x, y)];
@@ -1022,7 +1134,7 @@ const LEGEND = [
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['crate', 'Food storage: +150 pantry space'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
-  ['Other', ''], ['seen', 'Striped, faded: seen from next door, not visited yet'], ['CAR', 'Your car (yellow tag)'], ['?', 'Where Walt went (after all 9 notebook pages)'], ['bag', 'Your dropped bag'], ['house', 'Your own cabin (or Walt\'s at the centre)'], ['1/3', 'Cabin being built: steps done'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
+  ['Other', ''], ['seen', 'Striped, faded: seen from next door, not visited yet'], ['CAR', 'Your car (yellow tag)'], ['?', 'Where Walt went (after all 9 notebook pages)'], ['(?)', 'Yellow ? in a circle: you heard something there (crash, shots, smoke) or a note points to a stash'], ['bag', 'Your dropped bag'], ['house', 'Your own cabin (or Walt\'s at the centre)'], ['1/3', 'Cabin being built: steps done'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
 $('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : g === 'adj' ? ' class="ladj"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, vhouse: placeIcon('house'), bag: ICON.bag, me: '<span class="lgme"></span>', adj: '', dirt: '<svg viewBox="0 0 24 24" fill="none" stroke="#a88760" stroke-width="4" aria-hidden="true"><path d="M-2 12h28"/></svg>', road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
 function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
@@ -1067,7 +1179,11 @@ document.addEventListener('click', (e) => {
   const sd = e.target.closest('[data-slotdel]');
   if (sd) { const i = +sd.dataset.slotdel; if (delArmed !== i) { delArmed = i; sd.textContent = 'Tap again to delete'; setTimeout(() => { if (delArmed === i) { delArmed = null; render(false); } }, 3000); return; } delArmed = null; put(slotKey(i), null); if (i === slot) S = null; return render(false); }
   if (e.target.closest('[data-slots]')) { showSlots = true; render(false); window.scrollTo({ top: 0 }); return; }
+  if (e.target.closest('#sndbtn')) { SND.set(!SND.on); return; }
+  if (SND.on && !SND.ctx) SND.set(true); // browsers only allow sound after a tap
   if (e.target.closest('[data-closeover]')) { $('overbg').hidden = true; return; }
+  if (e.target.closest('[data-hidevisit]')) { visitHidden = true; $('visitbg').hidden = true; return; }
+  if (e.target.closest('[data-showvisit]')) { visitHidden = false; return render(false); }
   if (e.target.closest('[data-sharerun]')) { shareRun(); return; }
   const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); fitLog(); return; }
   const it = e.target.closest('[data-item]'); if (it) { openItem = openItem === it.dataset.item ? null : it.dataset.item; return renderBag(); }
@@ -1079,7 +1195,7 @@ document.addEventListener('click', (e) => {
     if (L.k === 'woods' && !L.hole && !S.dead && !S.combat && Math.abs(x - L.x) + Math.abs(y - L.y) === 1) { tileSel = null; return ask({ t: 'move', dir: y > L.y ? 'n' : y < L.y ? 's' : x > L.x ? 'e' : 'w' }); }
     tileSel = [x, y]; return renderMap();
   }
-  const b = e.target.closest('[data-cmd]'); if (b && S) { if (b.closest('#overbg')) $('overbg').hidden = true; tileSel = null; ask(JSON.parse(b.dataset.cmd)); }
+  const b = e.target.closest('[data-cmd]'); if (b && S) { if (b.closest('#overbg')) $('overbg').hidden = true; if (b.closest('#visitbg')) visitHidden = false; tileSel = null; ask(JSON.parse(b.dataset.cmd)); }
 });
 document.addEventListener('keydown', (e) => {
   if (!$('sheetbg').hidden) { if (e.key === 'Escape') $('sheetno').click(); return; }
@@ -1108,6 +1224,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.1', 'Keep watch: at night, instead of sleeping, stay up an hour at a time. When they come you choose: brace (half damage), patch as they push (plank and nails, a quarter of the damage, +10), or fight them off through the gap. Strangers: from about day 8 people knock while you are home. Help them, trade, or ask them to join (you need beds). Guards, farmers, scavengers and handymen live at Walt\'s cabin and eat 1 food a day. World events: you hear a crash, gunshots or smoke, and it is marked on your map for a day or two; notes found while searching point to hidden stashes. New cabin upgrades: bunk beds, bunk room, root cellar (+30 pantry), smokehouse, rain barrel (+1 harvest), tin-can alarm (wakes you before a barricade breaks). The cabin picture shows what you have built, snow and fire. And sound: tap the speaker at the top.'],
   ['1.0', 'You always see the squares next to you: they show up striped on the map before you visit, and you can travel over them. The car: some abandoned cars can be fixed (car battery & plugs from garages and gas stations, plus 3 scrap). Roads and dirt tracks only, 5 minutes a block, no energy; gas cans add 20 blocks; your car is marked on the map. Winter: the last week of every 4 weeks. Snow slows you down, lakes freeze, nothing grows, and each night costs a log for the fire (or you freeze). Injuries: sprains, deep cuts that get infected if you do not bandage them, and fevers; bandages, painkillers and first aid kits treat them. Walt\'s trail: 9 pages of his notebook turn up further and further out. Find them all to learn where he went. And: install the game as an app from your browser menu (Add to Home screen); it works offline.'],
   ['0.9.4', 'Every death now shows the overview, not just Hardcore: nights survived, kills, how far you got, plus your total deaths so far in Scavenger and Survivor. Pick where to wake up right from the overview, or share it as a picture.'],
   ['0.9.3', 'Share your Hardcore run: the end-of-run overview has a Share as image button. On phones it opens the share menu (WhatsApp, Signal...), on a computer it downloads the picture.'],
