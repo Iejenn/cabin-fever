@@ -108,10 +108,11 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 /* log */
 /* fixed block that scrolls on its own. It only holds on to the scroll once it has enough text to scroll,
    otherwise a short log on a new game would block the page from scrolling */
-.log{height:clamp(170px,30vh,340px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px}
+.log{height:clamp(220px,50vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px}
 .log.scrolls{overscroll-behavior:contain}
 /* phones: the log tab uses the whole screen between the top bar and the bottom bar */
-@media(max-width:999px){.tab[data-tab=log] .log{height:calc(100dvh - var(--hud,110px) - var(--dockh,120px) - 40px);min-height:240px}}
+/* phone: the Log tab's height is set in fitLog() so it ends right above the bottom bar */
+@media(max-width:999px){.tab[data-tab=log] .log{min-height:240px}}
 .recent{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:var(--bg);font-size:15px}
 .recent p{margin:2px 0}
 .recent p.bad,.recent p.death{color:var(--accent)}
@@ -270,13 +271,15 @@ details .acts{margin-top:4px}
 .dock .in{max-width:1240px;margin:0 auto}
 .dock .info{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:6px;color:#c9c6bb;flex-wrap:wrap}
 .dock .info .warn{color:var(--warn);font-weight:600}
-.dock .row1{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+/* buttons share the row; with 4+ they wrap onto a second row instead of getting squashed */
+.dock .row1{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(70px,21%),1fr));gap:6px}
+.dock .row1:not(.move) .btn{padding:4px 6px;line-height:1.15}
 .dock .btn{background:#363f3b;border-color:#4a5550;color:var(--bandInk);text-align:center;font-weight:600;min-height:48px}
 .dock .btn.main{background:#e9e4d8;color:#1c1e1d;border-color:#e9e4d8}
 .dock .btn.danger{background:#d63c23;border-color:#d63c23;color:#fff}
 .dock .btn.muted{color:#9a9a92}
 .dock .btn.arrow{font-size:20px;padding:4px}
-.dock .row1.move{grid-auto-flow:initial;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.7fr)}
+.dock .row1.move{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.7fr)}
 .dock .row1.move .btn{padding:4px 6px}
 .dock .btn:focus-visible{outline:3px solid #ff5b3d}
 
@@ -1124,15 +1127,15 @@ const Engine = (() => {
       case 'sleep': {
         if (L.k !== 'cabin' && !L.hole) return fail('You only sleep behind a barricaded door. Go home, or hole up in a shelter.');
         // Two ways to sleep: a fixed 8 hours, or set Walt's alarm clock for 06:00 (dawn)
-        const total = cmd.until === 'dawn' ? untilDawn(s.t) : 480;
+        const total = cmd.until === 'dawn' ? untilDawn(s.t) : cmd.nap ? 60 : 480; // nap: one hour of rest, any time
         if (cmd.until === 'dawn' && (total === 0 || total > 12 * 60)) return fail('The alarm only makes sense in the evening or at night.');
-        ev.push(['info', L.hole ? (cmd.until === 'dawn' ? 'You curl up in a corner and tell yourself to wake at first light.' : 'You curl up in a corner and close your eyes.') : cmd.until === 'dawn' ? 'You set Walt\'s wind-up alarm for 06:00 and lie down on the couch.' : 'You lie down on Walt\'s couch and close your eyes.']);
+        ev.push(['info', cmd.nap ? 'You lie down for a quick nap.' : L.hole ? (cmd.until === 'dawn' ? 'You curl up in a corner and tell yourself to wake at first light.' : 'You curl up in a corner and close your eyes.') : cmd.until === 'dawn' ? 'You set Walt\'s wind-up alarm for 06:00 and lie down on the couch.' : 'You lie down on Walt\'s couch and close your eyes.']);
         let left = total, slept = 0, hp0 = c.hp; s.alerted = false;
         // a warning (out of food, badly hurt) wakes you up
         while (left > 0 && !s.dead && !s.combat && !(s.alerted && slept > 0)) { const step = Math.min(60, left); tick(s, step, ev, rng, 0.5); left -= step; if (!s.dead) { slept += step; c.hp = Math.min(100, c.hp + step / 12); } }
         c.hp = Math.round(c.hp);
         const hrs = Math.round(slept / 6) / 10, gained = Math.max(0, c.hp - Math.round(hp0));
-        if (!s.dead) ev.push([s.combat ? 'bad' : 'good', s.combat ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}, to something in the room.` : left > 0 ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}. Something is wrong (see above).` : (cmd.until === 'dawn' ? (L.hole ? `First light. You slept ${hrs} hours.` : `The alarm rattles at 06:00. You slept ${hrs} hours.`) : 'You wake up stiff but rested after 8 hours.') + (gained ? ` +${gained} health.` : '')]);
+        if (!s.dead) ev.push([s.combat ? 'bad' : 'good', s.combat ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}, to something in the room.` : left > 0 ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}. Something is wrong (see above).` : (cmd.until === 'dawn' ? (L.hole ? `First light. You slept ${hrs} hours.` : `The alarm rattles at 06:00. You slept ${hrs} hours.`) : cmd.nap ? 'An hour later you get up, a bit fresher.' : 'You wake up stiff but rested after 8 hours.') + (gained ? ` +${gained} health.` : '')]);
         break;
       }
       case 'use': {
@@ -1231,7 +1234,7 @@ const Engine = (() => {
     if (s.combat) { if (s.combat.aware === false) { a('Sneak past', { t: 'sneak' }, 'main'); a('Ambush', { t: 'attack' }, 'danger'); return A; } a('Attack', { t: 'attack' }, 'danger'); if (s.loc.k !== 'cabin') a('Run for it', { t: 'flee' }); return A; }
     const L = s.loc;
     if (L.k === 'cabin') {
-      a('Sleep 8 hours', { t: 'sleep' }, 'main'); { const d = untilDawn(s.t); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main'); } a('Step outside', { t: 'outside' });
+      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (untilDawn(s.t) > 12 * 60) a('Nap 1 hour', { t: 'sleep', nap: true }, 'main'); { const d = untilDawn(s.t); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main'); } a('Step outside', { t: 'outside' });
       for (const p of ['door', 'front', 'back']) { const d = s.def[p]; const full = d.hp >= d.max; a(`${d.n} ${d.hp}/${d.max}${full ? '' : ' · 2 planks, 1 nails'}`, { t: 'barricade', p }, full || !canPay(s, { plank: 2, nails: 1 }) ? 'muted' : '', 'def'); }
       if (s.def.fence) { const f = s.def.fence, fc = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 }; a(`${f.n} ${f.hp}/${f.max}${f.hp < f.max ? ' · ' + costText(fc) : ''}`, { t: 'repairfence' }, f.hp >= f.max || !canPay(s, fc) ? 'muted' : '', 'def'); }
       for (const [id, U] of Object.entries(UPGRADES)) if (!s.up[id] && (!U.needs || s.up[U.needs])) a(`${U.n} · ${costText(U.cost)}`, { t: 'build', id }, canPay(s, U.cost) ? '' : 'muted', 'build');
@@ -1242,7 +1245,7 @@ const Engine = (() => {
     }
     if (L.k === 'woods' && L.hole) {
       const sh = s.world[key(L.x, L.y)].sh; const d = untilDawn(s.t);
-      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main');
+      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (untilDawn(s.t) > 12 * 60) a('Nap 1 hour', { t: 'sleep', nap: true }, 'main'); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main');
       a('Leave the shelter', { t: 'leavehole' });
       a(`Barricade ${sh.hp}/${sh.max}${sh.hp < sh.max ? ' · 2 planks, 1 nails' : ''}`, { t: 'barricadesh' }, sh.hp >= sh.max || count(s.char.inv, 'plank') < 2 || count(s.char.inv, 'nails') < 1 ? 'muted' : '', 'here');
       return A;
@@ -1304,7 +1307,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1338,7 +1341,7 @@ function risk(cmd) {
   if (cmd.t === 'room' && !cmd.brave) { const room = E.tileAt(S.loc.x, S.loc.y).rooms.find((r) => r.i === cmd.i); if (room && room.ev === 'noise') { pending = { ...cmd, brave: true }; return [`You hear a noise from the ${room.n.toLowerCase()}`, 'Something is in there, and it knows the place better than you. If you win, there is extra loot waiting. Check it anyway?']; } }
   const night = E.isNight(S.t), ud = E.untilDark(S.t);
   if (cmd.t === 'outside' && (night || ud <= 120)) return night ? ['It is dark out there', 'Nights are when they hunt, and they hit harder in the dark. Your cabin keeps getting attacked while you are gone.'] : ['Almost dark', `Dark falls in ${fmt(ud)}. Anything further than ${Math.floor(ud / (2 * E.blockMins(S)))} ${Math.floor(ud / (2 * E.blockMins(S))) === 1 ? 'block' : 'blocks'} out and you will not be back in time.`];
-  if (cmd.t === 'sleep') { const weak = Object.values(S.def).filter((d) => d.hp < 20 && d.n !== 'Fence'); if (weak.length && (night || ud <= 480)) return ['Weak barricades', `Your ${weak.map((d) => `${d.n.toLowerCase()} (${d.hp})`).join(' and ')} ${weak.length === 1 ? 'is' : 'are'} close to breaking. If one gives way while you sleep, something climbs in.`]; }
+  if (cmd.t === 'sleep') { const weak = Object.values(S.def).filter((d) => d.hp < 20 && d.n !== 'Fence'); if (weak.length && (night || ud <= (cmd.nap ? 60 : 480))) return ['Weak barricades', `Your ${weak.map((d) => `${d.n.toLowerCase()} (${d.hp})`).join(' and ')} ${weak.length === 1 ? 'is' : 'are'} close to breaking. If one gives way while you sleep, something climbs in.`]; }
   if (cmd.t === 'travel') {
     const p = E.pathTo(S, cmd.x, cmd.y) || [], mins = (p.mins || 0) + (S.loc.k === 'cabin' ? 2 : 0);
     if (night) return ['Travel in the dark?', `It is night. ${p.length} ${p.length === 1 ? 'block' : 'blocks'} through the woods, about ${fmt(mins)}, with every encounter more likely and nastier.`];
@@ -1548,6 +1551,14 @@ function renderTabs() {
   $('tut').classList.toggle('off', !!S && !['map', 'cabin'].includes(tab));
 }
 
+// phone Log tab: measure where the log starts and stop it just above the bottom bar (the art banner above it varies in height)
+function fitLog() {
+  const el = $('log'); if (wide()) { el.style.height = ''; return; }
+  const dock = document.querySelector('.dock'), bottom = dock ? dock.getBoundingClientRect().top : innerHeight;
+  const top = el.offsetParent ? el.getBoundingClientRect().top + scrollY : 0; if (!top) return; // hidden tab: nothing to measure
+  el.style.height = Math.max(240, Math.floor(bottom - top - 12)) + 'px';
+}
+addEventListener('resize', () => { if (S) fitLog(); });
 function render(animate) {
   renderTabs();
   if (showSlots || !S) { // character screen or mode picker
@@ -1606,7 +1617,7 @@ function render(animate) {
   }
   $('scene').innerHTML = (S.combat ? '' : recentHtml()) + sc;
   const logHtml = S.log.slice(-50).map((l, i, arr) => { const idx = S.log.length - arr.length + i, cur = idx >= lastLogLen; return `<p class="${esc(l.c)}${cur ? ' cur' : ''}${cur && animate ? ' new' : ''}">${esc(l.t)}</p>`; }).join('');
-  for (const id of ['log']) { const el = $(id); el.innerHTML = logHtml; el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
+  for (const id of ['log']) { const el = $(id); el.innerHTML = logHtml; fitLog(); el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
 
   const A = E.actions(S);
   renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
@@ -1644,15 +1655,15 @@ function renderDock(A) {
     row = `<button class="btn danger" data-showfight="1">Back to the fight</button>`;
     info = '<span>Fighting</span>';
   } else if (L.k === 'cabin') {
-    // two sleep choices; the alarm only appears in the evening/night (06:00 is at most 12h away)
+    // sleep 8h, plus a 1-hour nap by day or the 06:00 alarm in the evening/night (06:00 at most 12h away)
     const dawn = E.untilDawn(S.t);
-    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : '') + btn('Outside', { t: 'outside' });
+    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn('Outside', { t: 'outside' });
     if (!wide() && tab !== 'cabin') row += `<button class="btn" data-tabbtn="cabin">Build &amp; fix</button>`;
     info = `<span>${night ? 'Night. They hit every hour until 06:00.' : `Dark in ${fmt(ud)}`}</span><span>Energy ${Math.round(c.en)}</span>`;
   } else if (L.hole) {
     // holed up in a shelter: same sleep choices as the cabin, plus leave
     const sh = S.world[E.key(L.x, L.y)].sh, dawn = E.untilDawn(S.t);
-    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : '') + btn('Leave', { t: 'leavehole' });
+    row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + btn('Leave', { t: 'leavehole' });
     info = `<span class="${sh.hp < 20 ? 'warn' : ''}">Holed up · barricade ${sh.hp}/${sh.max}</span><span>${night ? 'Night' : `Dark in ${fmt(ud)}`}</span>`;
   } else {
     const d = Math.abs(L.x) + Math.abs(L.y), hp_ = E.pathTo(S, 0, 0), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = !L.x && !L.y;
@@ -1891,7 +1902,7 @@ document.addEventListener('click', (e) => {
   const sd = e.target.closest('[data-slotdel]');
   if (sd) { const i = +sd.dataset.slotdel; if (delArmed !== i) { delArmed = i; sd.textContent = 'Tap again to delete'; setTimeout(() => { if (delArmed === i) { delArmed = null; render(false); } }, 3000); return; } delArmed = null; put(slotKey(i), null); if (i === slot) S = null; return render(false); }
   if (e.target.closest('[data-slots]')) { showSlots = true; render(false); window.scrollTo({ top: 0 }); return; }
-  const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); return; }
+  const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); fitLog(); return; }
   const it = e.target.closest('[data-item]'); if (it) { openItem = openItem === it.dataset.item ? null : it.dataset.item; return renderBag(); }
   const z = e.target.closest('[data-zoom]'); if (z && S) { const cur = zoomI ?? ZOOMS.indexOf(wide() ? 6 : 4); zoomI = Math.max(0, Math.min(ZOOMS.length - 1, cur + +z.dataset.zoom)); return renderMap(); }
   const pn = e.target.closest('[data-pan]'); if (pn && S) { const [ddx, ddy] = pn.dataset.pan.split(',').map(Number); const step = Math.max(2, Math.floor((ZOOMS[zoomI] ?? (wide() ? 6 : 4)) / 2)); if (!ddx && !ddy) { panX = 0; panY = 0; } else { panX += ddx * step; panY += ddy * step; } return renderMap(); }
@@ -1930,6 +1941,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.7.2', 'Nap 1h: rest for an hour during the day (06:00 to 18:00) to get some energy back. The Log tab on phones now stops right above the bottom bar, and the log on desktop is taller.'],
   ['0.7.1', 'Tidier Cabin tab: barricades, land, workshop, build and stash are foldable sections with a one-line summary, and every row is compact with small buttons.'],
   ['0.7', 'Energy drains more slowly, and energy drinks turn up in kitchens, gas stations and the camp mess hall. The cabin pantry holds 40 food; build a food storage on claimed land for +150 (fence it, or it gets raided). Land overview in the Cabin tab: see and repair all your fences from anywhere on your land.'],
   ['0.6.1', 'Fix: Sneak past was always refused ("Not now. Something is trying to kill you"). It works now.'],

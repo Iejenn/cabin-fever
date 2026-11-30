@@ -774,15 +774,15 @@ const Engine = (() => {
       case 'sleep': {
         if (L.k !== 'cabin' && !L.hole) return fail('You only sleep behind a barricaded door. Go home, or hole up in a shelter.');
         // Two ways to sleep: a fixed 8 hours, or set Walt's alarm clock for 06:00 (dawn)
-        const total = cmd.until === 'dawn' ? untilDawn(s.t) : 480;
+        const total = cmd.until === 'dawn' ? untilDawn(s.t) : cmd.nap ? 60 : 480; // nap: one hour of rest, any time
         if (cmd.until === 'dawn' && (total === 0 || total > 12 * 60)) return fail('The alarm only makes sense in the evening or at night.');
-        ev.push(['info', L.hole ? (cmd.until === 'dawn' ? 'You curl up in a corner and tell yourself to wake at first light.' : 'You curl up in a corner and close your eyes.') : cmd.until === 'dawn' ? 'You set Walt\'s wind-up alarm for 06:00 and lie down on the couch.' : 'You lie down on Walt\'s couch and close your eyes.']);
+        ev.push(['info', cmd.nap ? 'You lie down for a quick nap.' : L.hole ? (cmd.until === 'dawn' ? 'You curl up in a corner and tell yourself to wake at first light.' : 'You curl up in a corner and close your eyes.') : cmd.until === 'dawn' ? 'You set Walt\'s wind-up alarm for 06:00 and lie down on the couch.' : 'You lie down on Walt\'s couch and close your eyes.']);
         let left = total, slept = 0, hp0 = c.hp; s.alerted = false;
         // a warning (out of food, badly hurt) wakes you up
         while (left > 0 && !s.dead && !s.combat && !(s.alerted && slept > 0)) { const step = Math.min(60, left); tick(s, step, ev, rng, 0.5); left -= step; if (!s.dead) { slept += step; c.hp = Math.min(100, c.hp + step / 12); } }
         c.hp = Math.round(c.hp);
         const hrs = Math.round(slept / 6) / 10, gained = Math.max(0, c.hp - Math.round(hp0));
-        if (!s.dead) ev.push([s.combat ? 'bad' : 'good', s.combat ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}, to something in the room.` : left > 0 ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}. Something is wrong (see above).` : (cmd.until === 'dawn' ? (L.hole ? `First light. You slept ${hrs} hours.` : `The alarm rattles at 06:00. You slept ${hrs} hours.`) : 'You wake up stiff but rested after 8 hours.') + (gained ? ` +${gained} health.` : '')]);
+        if (!s.dead) ev.push([s.combat ? 'bad' : 'good', s.combat ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}, to something in the room.` : left > 0 ? `You wake up after ${hrs} ${hrs === 1 ? 'hour' : 'hours'}. Something is wrong (see above).` : (cmd.until === 'dawn' ? (L.hole ? `First light. You slept ${hrs} hours.` : `The alarm rattles at 06:00. You slept ${hrs} hours.`) : cmd.nap ? 'An hour later you get up, a bit fresher.' : 'You wake up stiff but rested after 8 hours.') + (gained ? ` +${gained} health.` : '')]);
         break;
       }
       case 'use': {
@@ -881,7 +881,7 @@ const Engine = (() => {
     if (s.combat) { if (s.combat.aware === false) { a('Sneak past', { t: 'sneak' }, 'main'); a('Ambush', { t: 'attack' }, 'danger'); return A; } a('Attack', { t: 'attack' }, 'danger'); if (s.loc.k !== 'cabin') a('Run for it', { t: 'flee' }); return A; }
     const L = s.loc;
     if (L.k === 'cabin') {
-      a('Sleep 8 hours', { t: 'sleep' }, 'main'); { const d = untilDawn(s.t); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main'); } a('Step outside', { t: 'outside' });
+      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (untilDawn(s.t) > 12 * 60) a('Nap 1 hour', { t: 'sleep', nap: true }, 'main'); { const d = untilDawn(s.t); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main'); } a('Step outside', { t: 'outside' });
       for (const p of ['door', 'front', 'back']) { const d = s.def[p]; const full = d.hp >= d.max; a(`${d.n} ${d.hp}/${d.max}${full ? '' : ' · 2 planks, 1 nails'}`, { t: 'barricade', p }, full || !canPay(s, { plank: 2, nails: 1 }) ? 'muted' : '', 'def'); }
       if (s.def.fence) { const f = s.def.fence, fc = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 }; a(`${f.n} ${f.hp}/${f.max}${f.hp < f.max ? ' · ' + costText(fc) : ''}`, { t: 'repairfence' }, f.hp >= f.max || !canPay(s, fc) ? 'muted' : '', 'def'); }
       for (const [id, U] of Object.entries(UPGRADES)) if (!s.up[id] && (!U.needs || s.up[U.needs])) a(`${U.n} · ${costText(U.cost)}`, { t: 'build', id }, canPay(s, U.cost) ? '' : 'muted', 'build');
@@ -892,7 +892,7 @@ const Engine = (() => {
     }
     if (L.k === 'woods' && L.hole) {
       const sh = s.world[key(L.x, L.y)].sh; const d = untilDawn(s.t);
-      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main');
+      a('Sleep 8 hours', { t: 'sleep' }, 'main'); if (untilDawn(s.t) > 12 * 60) a('Nap 1 hour', { t: 'sleep', nap: true }, 'main'); if (d > 0 && d <= 12 * 60) a('Sleep until 06:00', { t: 'sleep', until: 'dawn' }, 'main');
       a('Leave the shelter', { t: 'leavehole' });
       a(`Barricade ${sh.hp}/${sh.max}${sh.hp < sh.max ? ' · 2 planks, 1 nails' : ''}`, { t: 'barricadesh' }, sh.hp >= sh.max || count(s.char.inv, 'plank') < 2 || count(s.char.inv, 'nails') < 1 ? 'muted' : '', 'here');
       return A;
@@ -954,5 +954,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
