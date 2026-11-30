@@ -171,7 +171,11 @@ details .acts{margin-top:4px}
 .map svg.rd{width:100%;height:100%;color:light-dark(#8d877b,#5a5e60)}
 .map .road{background:light-dark(#cfc9bc,#2a2d30);overflow:hidden;position:relative}
 .map .pl{position:absolute;inset:18%;display:grid;place-items:center;background:var(--line);color:var(--ink);border-radius:3px;font-size:13px;line-height:1}
-.map{--shore:light-dark(#3b6f8c,#6fa7c6)}
+.map{--shore:light-dark(#3b6f8c,#6fa7c6);--treeline:light-dark(#4d6b45,#6f9a62);position:relative}
+.map .forest{background:light-dark(#b7c7a8,#263b22);color:light-dark(#2f4a2a,#a9c99c)}
+.map .woods{border-radius:0;background-clip:border-box}
+.map .bigtree{position:absolute;display:grid;place-items:center;pointer-events:none;color:light-dark(#2f4a2a,#a9c99c)}
+.map .bigtree svg{width:62%;height:62%}
 .map .lake{background:light-dark(#a9cbdc,#1f4256)}
 .map .meadow{background:light-dark(#cdd3b4,#2c3426)}
 .map .water{border-radius:0;background-clip:border-box}
@@ -686,10 +690,30 @@ function renderBag() {
 }
 
 // --- map: tap to inspect, tap a neighbour to walk there
+// forest helpers for the map (shared with the 2x2 big-tree overlay)
+const forest = (xx, yy) => !!S.world[E.key(xx, yy)] && E.tileAt(xx, yy).type === 'pines' && !(S.claims && S.claims[E.key(xx, yy)]) && !(S.world[E.key(xx, yy)].body);
+const fullBlock = (bx, by) => forest(bx, by) && forest(bx + 1, by) && forest(bx, by + 1) && forest(bx + 1, by + 1);
+// is this square inside a full, world-anchored 2x2 forest block?
+const inBigTree = (x, y) => { const bx = x - (((x % 2) + 2) % 2), by = y - (((y % 2) + 2) % 2); return fullBlock(bx, by); };
+// Which forest squares get a small tree: a forest area with at least one full 2x2 block shows only
+// big trees; a small forest without one gets a single small tree on its most north-west square.
+function forestSmallTrees(cx, cy, R) {
+  const inView = (x, y) => Math.abs(x - cx) <= R && Math.abs(y - cy) <= R && forest(x, y);
+  const seen = new Set(), out = new Set();
+  for (let y = cy + R; y >= cy - R; y--) for (let x = cx - R; x <= cx + R; x++) {
+    const k0 = E.key(x, y); if (seen.has(k0) || !inView(x, y)) continue;
+    const comp = [], q = [[x, y]]; seen.add(k0);
+    while (q.length) { const [qx, qy] = q.pop(); comp.push([qx, qy]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = qx + dx, ny = qy + dy, k = E.key(nx, ny); if (!seen.has(k) && inView(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+    if (comp.some(([qx, qy]) => inBigTree(qx, qy))) continue;
+    comp.sort((a, b) => b[1] - a[1] || a[0] - b[0]); out.add(E.key(comp[0][0], comp[0][1]));
+  }
+  return out;
+}
 function renderMap() {
   const L = S.loc, out = L.k === 'woods', cx = out ? L.x : 0, cy = out ? L.y : 0; let m = '';
   // phones show 9×9 squares around you, desktop 13×13
   const R = wide() ? 6 : 4; $('map').style.setProperty('--cols', 2 * R + 1);
+  const smallTree = forestSmallTrees(cx, cy, R);
   for (let dy = R; dy >= -R; dy--) for (let dx = -R; dx <= R; dx++) {
     const x = cx + dx, y = cy + dy, wk = S.world[E.key(x, y)], me = !S.dead && dx === 0 && dy === 0, adj = out && !L.hole && !S.dead && !S.combat && Math.abs(dx) + Math.abs(dy) === 1;
     const T = wk ? E.tileAt(x, y) : null;
@@ -702,6 +726,10 @@ function renderMap() {
     let fcls = '', bstyle = '';
     // a lake is one body of water: inner edges merge, only the shoreline gets a line
     const lake = (xx, yy) => !!S.world[E.key(xx, yy)] && E.tileAt(xx, yy).type === 'lake';
+    if (wk && T.type === 'pines' && !cl) {
+      fcls = 'woods';
+      bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => forest(x + ddx, y + ddy) ? `border-${side}-width:0` : `border-${side}:2px solid var(--treeline)`).join(';');
+    }
     if (wk && T.type === 'lake') {
       fcls = 'water';
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => lake(x + ddx, y + ddy) ? `border-${side}-width:0` : `border-${side}:2px solid var(--shore)`).join(';');
@@ -713,11 +741,21 @@ function renderMap() {
       bstyle = [['top', 0, 1], ['bottom', 0, -1], ['left', -1, 0], ['right', 1, 0]].map(([side, ddx, ddy]) => base(x + ddx, y + ddy) ? `border-${side}-color:transparent;border-${side}-width:0` : `border-${side}:${line}`).join(';');
     }
     // open meadow gets a soft green tint instead of an icon, so the places stand out
-    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
+    const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : glyph(T, x, y)) : ''}</button>`;
+    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
-  $('map').innerHTML = m;
+  // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
+  // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
+  let big = '';
+  for (let by = cy + R; by >= cy - R; by--) for (let bx = cx - R; bx <= cx + R; bx++) {
+    if (bx % 2 !== 0 || by % 2 !== 0 || !fullBlock(bx, by)) continue;
+    const col = bx - (cx - R), row = (cy + R) - (by + 1); // block covers x..x+1 and y..y+1 (north is up)
+    if (col < 0 || row < 0 || col + 2 > 2 * R + 1 || row + 2 > 2 * R + 1) continue;
+    const u = 100 / (2 * R + 1);
+    big += `<div class="bigtree" style="left:${col * u}%;top:${row * u}%;width:${2 * u}%;height:${2 * u}%">${TREE}</div>`;
+  }
+  $('map').innerHTML = m + big;
   if (tileSel) {
     const [x, y] = tileSel, wk = S.world[E.key(x, y)];
     if (!wk) $('tileinfo').textContent = `Unexplored · ${E.where(x, y)}. Nobody has been there yet.`;
@@ -730,7 +768,7 @@ function renderMap() {
   } else $('tileinfo').textContent = out ? `You are at the ${E.tileAt(L.x, L.y).n.toLowerCase()}, ${E.where(L.x, L.y).toLowerCase()}.` : 'You are in the cabin.';
 }
 const LEGEND = [
-  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest: chop logs (never runs out)'], ['meadow', 'Clearing / meadow (green, no icon): berries, seeds'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
+  ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest (green area, big tree per 2×2): chop logs, never runs out'], ['meadow', 'Clearing / meadow (green, no icon): berries, seeds'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
   ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
