@@ -283,10 +283,15 @@ details .acts{margin-top:4px}
 .dock .row1.move .btn{padding:4px 6px}
 .dock .btn:focus-visible{outline:3px solid #ff5b3d}
 
+.bikebox{display:flex;gap:12px;align-items:center;background:light-dark(#dbe9d3,#24331f);border-radius:10px;padding:10px 12px;margin:4px 0 12px}
+.bikebox svg{width:34px;height:34px;flex:none;color:var(--sup)}
+.bikebox span{display:block;font-size:14px;color:var(--mute)}
+.hudbike{display:inline-flex;color:#8fd18a;font-style:normal;margin-left:2px}
 /* toast + sheet */
 .toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;display:grid;gap:8px;width:min(92vw,520px);pointer-events:none}
 .toast{background:#e9e4d8;color:#1c1e1d;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:600;text-align:center;animation:in .25s ease-out}
 .toast.tip{background:#dfe8ef;border-left:6px solid #3d4c5a;font-weight:500}
+.toast.find{background:#cfe6c4;border-left:6px solid #3f9a4b;font-size:17px}
 .toast.alert{background:#f3d27a;border-left:6px solid #c4351f}
 .sheetbg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:grid;align-items:end;justify-items:center}
 .sheet{background:var(--panel);color:var(--ink);width:min(100%,520px);border-radius:14px 14px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.4)}
@@ -1307,7 +1312,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.7.3', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1361,7 +1366,7 @@ function toast(t, cls = '') {
   // several pop-ups can show at once (a warning and a find); max 3, newest at the bottom
   const el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = t; $('toasts').appendChild(el);
   while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-  setTimeout(() => { el.remove(); if (!$('toasts').children.length) pulse = []; }, cls ? 5000 : 2400);
+  setTimeout(() => { el.remove(); if (!$('toasts').children.length) pulse = []; }, cls === 'find' ? 8000 : cls ? 5000 : 2400);
 }
 function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
@@ -1385,7 +1390,9 @@ function act(cmd) {
   res.ev.filter(([c2]) => c2 === 'tip').forEach(([, t]) => toast('Tip: ' + t, 'tip'));
   const finds = res.ev.filter(([c, t]) => c === 'good' && /You find|Taken|You land|\+1 log|nails|is now level|crate/.test(t));
   const other = finds.length ? finds[finds.length - 1] : big.length ? big[big.length - 1] : null;
-  if (other) toast(other[1].length > 90 ? other[1].split('. ')[0] + '.' : other[1]);
+  // the bike is the rarest find in the game: give it its own pop-up so it isn't missed
+  if (res.ev.some(([, t]) => /^Under a tarp: an old bike/.test(t))) toast('You found a bike! Travel now takes half the time and half the energy. The bike icon at the top shows you have it.', 'find');
+  else if (other) toast(other[1].length > 90 ? other[1].split('. ')[0] + '.' : other[1]);
   // on phones, jump to where the action is: a fight or a death shows on Map, walking in or out switches tab
   if (!wide()) { if ((S.combat && !inFight) || S.dead) tab = 'map'; else if (S.loc.k !== locBefore) tab = S.loc.k === 'cabin' ? 'cabin' : 'map'; }
   if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
@@ -1586,7 +1593,7 @@ function render(animate) {
   $('meters').innerHTML = meter('hp', Math.max(0, c.hp), c.hp < 30, 'Health') + meter('food', c.food, c.food < 20, 'Food') + meter('en', c.en, c.en < 25, 'Energy');
   const wt = E.weight(c.inv);
   $('load').hidden = false; $('load').className = 'load' + (wt > E.CAP ? ' over' : '');
-  $('load').innerHTML = `${ICON.bag}<span>${wt}/${E.CAP}</span>${c.bike ? ICON.bike : ''}`; $('load').setAttribute('aria-label', `Bag: ${wt} of ${E.CAP} kilograms${c.bike ? '. You have a bike' : ''}`);
+  $('load').innerHTML = `${ICON.bag}<span>${wt}/${E.CAP}</span>${c.bike ? `<i class="hudbike" title="You have a bike: half travel time and energy">${ICON.bike}</i>` : ''}`; $('load').setAttribute('aria-label', `Bag: ${wt} of ${E.CAP} kilograms${c.bike ? '. You have a bike' : ''}`);
   sky(S);
 
   // PLAY: scene (+ fight view) and log
@@ -1669,7 +1676,7 @@ function renderDock(A) {
     const d = Math.abs(L.x) + Math.abs(L.y), hp_ = E.pathTo(S, 0, 0), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = !L.x && !L.y;
     const late = !night && mins + 20 > ud;
     info = home ? `<span>On the porch</span><span class="${night ? 'warn' : ''}">${night ? 'It is night' : `Dark in ${fmt(ud)}`}</span>`
-      : `<span class="${late || night ? 'warn' : ''}">Home ${d} ${d === 1 ? 'block' : 'blocks'} · ~${fmt(mins)}</span><span class="${late || night ? 'warn' : ''}">${night ? 'It is night' : `dark in ${fmt(ud)}`}</span>`;
+      : `<span class="${late || night ? 'warn' : ''}">Home ${d} ${d === 1 ? 'block' : 'blocks'} · ~${fmt(mins)}${c.bike ? ' by bike' : ''}</span><span class="${late || night ? 'warn' : ''}">${night ? 'It is night' : `dark in ${fmt(ud)}`}</span>`;
     const arrow = (dir, ch, lab) => btn(ch, { t: 'move', dir }, 'arrow', ` aria-label="${lab}"`);
     row = arrow('w', '←', 'West') + arrow('n', '↑', 'North') + arrow('s', '↓', 'South') + arrow('e', '→', 'East');
     if (home) row += btn('Inside', { t: 'inside' }, 'main');
@@ -1782,6 +1789,7 @@ function renderBag() {
   const kinds = [['weapon', 'Weapons'], ['food', 'Food'], ['med', 'Medicine'], ['mat', 'Materials']];
   const prim = { food: 'Eat', med: 'Use' };
   let h = `<div class="boxhead" style="margin-top:0"><h3>Bag · ${w}/${E.CAP} kg</h3>${inCabin && !S.dead && c.inv.some((i) => i.id !== c.weapon && i.id !== 'hatchet') ? btn('Stash everything', { t: 'stashall', kinds: ['mat', 'food', 'med', 'weapon'] }, 'sm') : ''}</div>`;
+  if (c.bike) h += `<div class="bikebox">${ICON.bike}<div><b>You have a bike</b><span>Every step takes half the time and half the energy, on roads too.${S.mode === 'scavenger' ? '' : ' If you die out in the woods, it stays where you fell.'}</span></div></div>`;
   if (!c.inv.length) h += '<p class="empty">Empty. Fists only.</p>';
   for (const [k, lab] of kinds) {
     const items = c.inv.filter((i) => E.ITEMS[i.id].k === k); if (!items.length) continue;
@@ -1941,6 +1949,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.7.3', 'Finding the bike is clearer: a big pop-up when you find it, a green bike icon at the top, a note in the Bag tab saying what it does, and "by bike" in the bottom bar.'],
   ['0.7.2', 'Nap 1h: rest for an hour during the day (06:00 to 18:00) to get some energy back. The Log tab on phones now stops right above the bottom bar, and the log on desktop is taller.'],
   ['0.7.1', 'Tidier Cabin tab: barricades, land, workshop, build and stash are foldable sections with a one-line summary, and every row is compact with small buttons.'],
   ['0.7', 'Energy drains more slowly, and energy drinks turn up in kitchens, gas stations and the camp mess hall. The cabin pantry holds 40 food; build a food storage on claimed land for +150 (fence it, or it gets raided). Land overview in the Cabin tab: see and repair all your fences from anywhere on your land.'],
