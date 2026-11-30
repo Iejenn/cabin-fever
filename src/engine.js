@@ -213,6 +213,7 @@ const Engine = (() => {
     cellar: { n: 'Root cellar', cost: { plank: 6, stone: 6, nails: 2 }, d: 'A cool hole under the floor. The pantry holds 30 more food.' },
     smokehouse: { n: 'Smokehouse', cost: { plank: 6, stone: 4, nails: 3 }, d: 'Smoke fish over a log: 2 raw fish and 1 log make 3 smoked fish that never make you sick.' },
     barrel: { n: 'Rain barrel', cost: { plank: 4, scrap: 2 }, d: 'Water for the crops. Every farm and orchard gives 1 more each morning.' },
+    pit: { n: 'Spike pit', cost: { plank: 4, log: 2 }, tool: 'shovel', d: 'A ditch with sharpened stakes in front of the walls. Every attack on this cabin is 15% softer. Needs a shovel in your bag to dig.' },
     alarm: { n: 'Tin-can alarm', cost: { scrap: 4, nails: 2 }, d: 'A line of cans around the cabin. If a barricade or the fence is about to give way at night, the rattling wakes you up so you can keep watch.' },
   };
   // Places you can hole up for the night when you are too far from home
@@ -270,14 +271,14 @@ const Engine = (() => {
   function swapBase(s, k) {
     const cur = homeKey(s); if (k === cur) return;
     const wc = s.world[cur] = s.world[cur] || { by: 'you', day: 1, u: 0 };
-    wc.base = { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [] };
+    wc.base = { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [], stakes: s.stakes || 0 };
     const wn = s.world[k], b = wn.base || newBase(); delete wn.base;
-    s.def = b.def; s.stash = b.stash; s.up = b.up; s.crew = b.crew || []; s.home = k;
+    s.def = b.def; s.stash = b.stash; s.up = b.up; s.crew = b.crew || []; s.stakes = b.stakes || 0; s.home = k;
   }
   // run fn with base k active, then switch back
   function withBase(s, k, fn) { const was = homeKey(s); swapBase(s, k); try { fn(); } finally { swapBase(s, was); } }
   // the data of any base, active or not (for the map and the land overview)
-  const baseOf = (s, k) => k === homeKey(s) ? { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [] } : (s.world[k] && s.world[k].base) || null;
+  const baseOf = (s, k) => k === homeKey(s) ? { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [], stakes: s.stakes || 0 } : (s.world[k] && s.world[k].base) || null;
   const baseName = (s, k = homeKey(s)) => k === '0,0' ? "Walt's cabin" : `Your cabin, ${where(...k.split(',').map(Number)).replace(' of the cabin', '')}`;
   const isBase = (s, x, y) => isCabinAt(s, x, y) || !!(s.claims && s.claims[key(x, y)]);
   // which base a square of land belongs to: the cabin next to it, or the base of the land next to it
@@ -480,6 +481,17 @@ const Engine = (() => {
   }
 
   // One night attack, every hour from 21:00 to 05:00. Gets stronger every day.
+  // Everything that softens an attack on the cabin you are at, as a list (also shown in the Cabin tab).
+  function defence(s) {
+    const parts = []; let m = 1;
+    const add = (n, f) => { parts.push([n, Math.round((1 - f) * 100)]); m *= f; };
+    if (s.up.lookout) add('Lookout platform', 0.75);
+    const g = crewOf(s, 'guard'); if (g) add(g === 1 ? 'Guard' : `${g} guards`, Math.max(0.55, 1 - 0.15 * g));
+    if (s.up.pit) add('Spike pit', 0.85);
+    const stakes = (s.stakes || 0) > 0; if (stakes) add(`Sharpened stakes (${s.stakes} left)`, 0.8);
+    const guardWatch = g > 0 && (s.sleeping || !s.watching); if (g && s.sleeping) add('Guard on watch while you sleep', 0.75);
+    return { m, parts, stakes, guardWatch };
+  }
   function wave(s, ev, rng, opt) {
     if (!s.night) s.night = { snap: {}, lsnap: {}, raided: false, lost: 0 };
     const day = dayOf(s.t - 360); let dmg = opt ? opt.dmg : rint(rng, 2, 5) + Math.floor(threat(day));
@@ -491,7 +503,6 @@ const Engine = (() => {
       s.watch = { dmg, p }; ev.push(['alert', `${pick(rng, ['Scratching', 'Thumping', 'A low groan, then weight'])} at ${what}. ${dmg >= 20 ? 'A lot of them.' : dmg >= 10 ? 'Several of them.' : 'Just a few.'} What do you do?`]); return;
     }
     if (opt) dmg = Math.round(dmg * opt.m);
-    if (s.crew && crewOf(s, 'guard') && (s.loc.k === 'cabin' || s.dead)) dmg = Math.round(dmg * Math.max(0.55, 1 - 0.15 * crewOf(s, 'guard')));
     // The dead go where you are: only the place you spend the night gets attacked.
     // Holed up in a shelter or outpost: that shelter (60% strength, no lookout help). Your cabin and land are left alone.
     // Out in the open: no walls to hit, but the woods at night are full of them (see encounters).
@@ -502,7 +513,9 @@ const Engine = (() => {
       else if (!s.combat && rng() < 0.3) ev.push(['bad', pick(rng, THUMPS)]);
     }
     if (!atBase) return;
-    if (s.up.lookout) dmg = Math.round(dmg * 0.75);
+    { const D = defence(s); dmg = Math.round(dmg * D.m); if (D.stakes) { s.stakes--; if (!s.stakes) ev.push(['info', 'The last of your sharpened stakes is broken. Sharpen new ones (Cabin, Workshop).']); }
+      // a guard on watch while you sleep: sometimes they wake you when it gets bad
+      if (D.guardWatch && s.sleeping && dmg >= 12 && !s.combat && rng() < 0.4) { s.alerted = true; ev.push(['alert', `${pick(rng, s.crew.filter((p) => p.role === 'guard')).n} shakes you awake. "They're at the walls. A lot of them."`]); } }
     for (const [k, cl] of Object.entries(s.claims || {})) {
       if ((cl.home || '0,0') !== homeKey(s)) continue;
       const here = s.loc.k === 'woods' && key(s.loc.x, s.loc.y) === k && !s.dead;
@@ -868,6 +881,8 @@ const Engine = (() => {
     if (arriveEvent(s, ev, rng)) return;
     encounter(s, ev, rng, 0);
   }
+  // what a quick patch costs during a watch: the stone wall takes stone, wood takes wood
+  const patchCost = (s) => s.loc.k === 'cabin' && s.def.fence && s.def.fence.hp > 0 && s.def.fence.tier === 'stone' ? { stone: 1 } : { plank: 1, nails: 1 };
   // with all 9 pages, Walt waits at his ranger station
   function meetWalt(s, ev) {
     const L = s.loc; if (s.dead || s.combat || (s.walt || 0) < WALT.length || s.waltDone || L.k !== 'woods' || L.car) return false;
@@ -934,7 +949,12 @@ const Engine = (() => {
   }
   // step 3 (v0.8): the woods got villages, dirt tracks and houses, so old map squares no longer match.
   // Forget the map, but keep your land, the square you stand on, your dropped bag and your bike.
+  function fixWalls(s) {
+    const fix = (b) => { const f = b && b.def && b.def.fence; if (f && f.n === 'Stone wall' && !f.tier) f.tier = 'stone'; };
+    fix(s); for (const w of Object.values(s.world || {})) if (w.base) fix(w.base);
+  }
   function migrate4(s) {
+    fixWalls(s);
     if (s.mig >= 4) return s;
     s.home = s.home || '0,0';
     for (const [k, w] of Object.entries(s.world || {})) {
@@ -944,7 +964,7 @@ const Engine = (() => {
       if (s.loc && s.loc.hole && key(s.loc.x, s.loc.y) === k) { swapBase(s, k); s.loc = { k: 'cabin', x: s.loc.x, y: s.loc.y }; }
     }
     if (s.loc && s.loc.k === 'cabin' && s.loc.x === undefined) { s.loc.x = 0; s.loc.y = 0; }
-    s.mig = 4; return s;
+    s.mig = 4; fixWalls(s); return s;
   }
   function migrate3(s) {
     if (s.mig >= 3) return migrate4(s);
@@ -1162,7 +1182,7 @@ const Engine = (() => {
         const atCabin = L.k === 'cabin'; let m = 1;
         if (cmd.how === 'brace') { m = 0.5; tire(s, 6); gain(s, ev, 'survival', 2); ev.push(['info', 'You put your shoulder against it and hold. It shudders, but less.']); }
         else if (cmd.how === 'patch') {
-          const cost = { plank: 1, nails: 1 };
+          const cost = patchCost(s);
           if (atCabin ? !canPay(s, cost) : (count(c.inv, 'plank') < 1 || count(c.inv, 'nails') < 1)) return fail('You need 1 plank and 1 nails.');
           if (atCabin) pay(s, cost); else { remove(c.inv, 'plank'); remove(c.inv, 'nails'); }
           m = 0.25; tire(s, 4); gain(s, ev, 'carpentry', 3); ev.push(['good', 'Hammer, nail, plank, while they push from the other side. It holds.']);
@@ -1209,6 +1229,13 @@ const Engine = (() => {
       case 'dismiss': {
         const p = (s.crew || []).find((q) => q.n === cmd.n); if (!p) return fail('Nobody by that name.');
         s.crew = s.crew.filter((q) => q !== p); ev.push(['info', `You tell ${p.n} it is time to go. They pack up without a word.`]); break;
+      }
+      case 'stakes': {
+        if (L.k !== 'cabin') return fail('Sharpen stakes at a cabin.');
+        if ((s.stakes || 0) >= 12) return fail('The ring of stakes is full (12).');
+        if (!canPay(s, { log: 2 })) return fail('You need 2 logs.');
+        pay(s, { log: 2 }); s.stakes = Math.min(12, (s.stakes || 0) + 4); tire(s, 5); gain(s, ev, 'carpentry', 2); tick(s, 45, ev, rng);
+        ev.push(['good', `You sharpen four stakes and ram them in around the walls (${s.stakes} now). Each attack hits 20% softer and breaks one.`]); break;
       }
       case 'fixcar': {
         if (L.k !== 'woods' || L.hole || L.car) return fail('Find the car first.');
@@ -1306,6 +1333,7 @@ const Engine = (() => {
         if (s.up[cmd.id]) return fail('Already built.');
         if (!canPay(s, U.cost)) return fail(`You need ${costText(U.cost)}.`);
         if (U.needs && !s.up[U.needs]) return fail(`Build the ${UPGRADES[U.needs].n.toLowerCase()} first.`);
+        if (U.tool && !has(c.inv, U.tool)) return fail(`You need a ${ITEMS[U.tool].n.toLowerCase()} in your bag to dig this.`);
         pay(s, U.cost); s.up[cmd.id] = true; if (cmd.id === 'fence') s.def.fence = { n: 'Fence', hp: 120, max: 150 };
         if (cmd.id === 'wall') s.def.fence = { n: 'Stone wall', hp: 300, max: 300, tier: 'stone' };
         if (cmd.id === 'door2') s.def.door.max = 160;
@@ -1442,9 +1470,9 @@ const Engine = (() => {
   function actions(s) {
     const A = []; const a = (label, cmd, kind = '', group = 'main') => A.push({ label, cmd, kind, group });
     if (s.watch && !s.combat) {
-      const atCabin = s.loc.k === 'cabin', ok = atCabin ? canPay(s, { plank: 1, nails: 1 }) : count(s.char.inv, 'plank') >= 1 && count(s.char.inv, 'nails') >= 1;
+      const atCabin = s.loc.k === 'cabin', pc = patchCost(s), ok = atCabin ? canPay(s, pc) : count(s.char.inv, 'plank') >= 1 && count(s.char.inv, 'nails') >= 1;
       a('Brace it · half the damage, tiring', { t: 'defend', how: 'brace' }, 'main');
-      a('Patch it as they push · 1 plank, 1 nails, a quarter of the damage, +10', { t: 'defend', how: 'patch' }, ok ? 'main' : 'muted');
+      a(`Patch it as they push · ${costText(pc)}, a quarter of the damage, +10`, { t: 'defend', how: 'patch' }, ok ? 'main' : 'muted');
       a(`Fight them off through the gap · no damage if it works (${Math.round(100 * (0.35 + 0.5 * fade(b(s, 'combat'), 0.93)))}%)`, { t: 'defend', how: 'fight' }, 'risky');
       return A;
     }
@@ -1470,6 +1498,7 @@ const Engine = (() => {
       for (const p of ['door', 'front', 'back']) { const d = s.def[p]; const full = d.hp >= d.max; a(`${d.n} ${d.hp}/${d.max}${full ? '' : ' · 2 planks, 1 nails'}`, { t: 'barricade', p }, full || !canPay(s, { plank: 2, nails: 1 }) ? 'muted' : '', 'def'); }
       if (s.def.fence) { const f = s.def.fence, fc = f.tier === 'stone' ? { stone: 2 } : { plank: 3, nails: 2 }; a(`${f.n} ${f.hp}/${f.max}${f.hp < f.max ? ' · ' + costText(fc) : ''}`, { t: 'repairfence' }, f.hp >= f.max || !canPay(s, fc) ? 'muted' : '', 'def'); }
       for (const [id, U] of Object.entries(UPGRADES)) if (!s.up[id] && (!U.needs || s.up[U.needs])) a(`${U.n} · ${costText(U.cost)}`, { t: 'build', id }, canPay(s, U.cost) ? '' : 'muted', 'build');
+      a(`Sharpen stakes · 2 logs → 4 stakes (${s.stakes || 0}/12)`, { t: 'stakes' }, (s.stakes || 0) < 12 && canPay(s, { log: 2 }) ? '' : 'muted', 'craft');
       for (const [id, R] of Object.entries(STOVE)) if ((!R.needs || s.up[R.needs]) && (canPay(s, R.cost) || count(s.stash, R.gives === 'grilled' ? 'fish' : 'potato') + count(s.char.inv, R.gives === 'grilled' ? 'fish' : 'potato'))) a(`${R.n} · ${costText(R.cost)}`, { t: 'cook', id }, canPay(s, R.cost) ? '' : 'muted', 'cook');
       if (hatchetDur(s.char) < 100) a(`Repair Walt's hatchet (${hatchetDur(s.char)}%) · 1 plank, 1 nails`, { t: 'fixhatchet' }, canPay(s, { plank: 1, nails: 1 }) ? '' : 'muted', 'tools');
       if (s.up.sawbench) { const logs = count(s.stash, 'log') + count(s.char.inv, 'log'); a('Saw 1 log → 2 planks · 15 min', { t: 'saw' }, logs ? '' : 'muted', 'saw'); if (logs > 1) a(`Saw all ${logs} logs · ${logs * 15} min`, { t: 'saw', all: true }, '', 'saw'); }
@@ -1550,5 +1579,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.2.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.3.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

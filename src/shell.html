@@ -932,7 +932,11 @@ function renderCabin(A) {
     body += `<div class="crow"><span>${esc(d.n)}</span>${mini(d.hp, d.max, d.hp < 20 ? 'var(--accent)' : 'var(--wood)')}${inside && a ? btn(label, a.cmd, a.kind === 'muted' ? 'muted sm' : 'sm') : '<span></span>'}</div>`;
   }
   const today = E.dayOf(S.t), blood = E.isBlood(today) && !E.isNight(S.t), next = Math.ceil(today / 7) * 7;
-  body += `<p class="note">2 planks + 1 nails each. Attacks every hour from 21:00. ${blood ? '<b>Blood Moon tonight.</b>' : `Blood Moon: night ${next}.`}</p>`;
+  // what each repair costs (stone for stone, wood for wood), and what softens tonight's attacks
+  const fz = S.def.fence, fcost = fz ? (fz.tier === 'stone' ? '2 stone' : '3 planks + 2 nails') : '';
+  const D = E.defence(S);
+  body += `<p class="note">Door and windows: 2 planks + 1 nails each.${fz ? ` ${esc(fz.n)}: ${fcost}.` : ''} Attacks every hour from 21:00. ${blood ? '<b>Blood Moon tonight.</b>' : `Blood Moon: night ${next}.`}</p>`;
+  body += `<p class="note defline">${D.parts.length ? `<b>Attacks here hit ${Math.round((1 - D.m) * 100)}% softer:</b> ${D.parts.map(([n, pct]) => `${esc(n)} −${pct}%`).join(', ')}.` : '<b>Nothing softens attacks here yet.</b> A lookout, guards, a spike pit or sharpened stakes all help.'}${fz && fz.hp > 0 ? ` The ${esc(fz.n.toLowerCase())} (${fz.hp}) takes the hits first.` : ''} Keep watch at night to brace, patch or fight back yourself.</p>`;
   const defSum = ['door', 'front', 'back'].map((k) => S.def[k].hp).join(' · ');
   h += sec('def', 'Barricades', `${weak.length ? '⚠ ' : ''}${defSum}${blood ? ' · Blood Moon' : ''}`, body, weak.length || blood);
 
@@ -1233,6 +1237,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.3', 'Stone walls are repaired with stone (2 stone), also when you patch them during a night watch; an old stone wall that still asked for wood is fixed. Defending: guards now keep watch while you sleep (attacks 25% softer, and they wake you when it gets bad). New: spike pit (needs a shovel, every attack 15% softer) and sharpened stakes (2 logs make 4, each attack 20% softer and breaks one). The Barricades section shows what each repair costs and exactly how much softer attacks on this cabin hit.'],
   ['1.2', 'Your own cabins are real bases now: their own door and windows to barricade, their own stash and pantry, all cabin upgrades (sawbench, stove, bunks, fence...), land to claim around them, and people who live there. The Cabin tab shows the cabin you were last inside, with a quick look at your other cabins. Old own cabins are converted: their barricade becomes a door and two windows, their stash stays.'],
   ['1.1.1', 'Map: no more thin lines between rows across lakes and forests, and the map is centred.'],
   ['1.1', 'Keep watch: at night, instead of sleeping, stay up an hour at a time. When they come you choose: brace (half damage), patch as they push (plank and nails, a quarter of the damage, +10), or fight them off through the gap. Strangers: from about day 8 people knock while you are home. Help them, trade, or ask them to join (you need beds). Guards, farmers, scavengers and handymen live at Walt\'s cabin and eat 1 food a day. World events: you hear a crash, gunshots or smoke, and it is marked on your map for a day or two; notes found while searching point to hidden stashes. New cabin upgrades: bunk beds, bunk room, root cellar (+30 pantry), smokehouse, rain barrel (+1 harvest), tin-can alarm (wakes you before a barricade breaks). The cabin picture shows what you have built, snow and fire. And sound: tap the speaker at the top.'],

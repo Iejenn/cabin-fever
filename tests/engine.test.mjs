@@ -240,3 +240,18 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   assert.notEqual(JSON.stringify(r.s.def), own0, 'own cabin barricades took the hits');
   console.log('own cabins as full bases: ok');
 }
+
+// 12) v1.3: stone walls are repaired with stone; defence adds up; stakes wear out
+{
+  const give = (l, ...its) => { for (const { id, n } of its) { const f = l.find((i) => i.id === id); if (f) f.n += n; else l.push({ id, n }); } };
+  let s = E.newGame('survivor', 'v13'); s.char.en = 100; s.char.food = 100;
+  s.up.fence = true; s.up.wall = true; s.def.fence = { n: 'Stone wall', hp: 100, max: 300 }; s.mig = 3; // an old wall without a tier
+  s = E.migrate(s); assert.equal(s.def.fence.tier, 'stone', 'old stone wall fixed on load');
+  give(s.stash, { id: 'stone', n: 2 });
+  let r = E.resolve(s, { t: 'repairfence' }); assert.ok(r.ok, 'stone wall repaired with stone only');
+  assert.ok(!r.s.stash.some((i) => i.id === 'plank' && i.n < 0));
+  r.s.up.lookout = true; r.s.crew = [{ n: 'Mara', role: 'guard' }]; give(r.s.stash, { id: 'log', n: 2 });
+  r = E.resolve(r.s, { t: 'stakes' }); assert.equal(r.s.stakes, 4);
+  const D = E.defence(r.s); assert.ok(D.m < 0.55 && D.parts.length === 3, `defence adds up (${D.m.toFixed(2)})`);
+  console.log('stone repairs, defence, stakes: ok');
+}
