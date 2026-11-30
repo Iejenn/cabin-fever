@@ -529,7 +529,7 @@ const Engine = (() => {
     const finish = (ok) => { s.log = s.log.concat(ev.map(([c, t]) => ({ c, t }))).slice(-80); return { s, ev, ok }; };
     const fail = (t) => { ev.push(['info', t]); return finish(false); };
     if (s.dead && cmd.t !== 'respawn') return fail('You are dead. That tends to limit your options.');
-    if (s.combat && !['attack', 'flee', 'use'].includes(cmd.t)) return fail('Not now. Something is trying to kill you.');
+    if (s.combat && !['attack', 'flee', 'use', 'sneak'].includes(cmd.t)) return fail('Not now. Something is trying to kill you.');
     const c = s.char, L = s.loc;
 
     switch (cmd.t) {
@@ -933,5 +933,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.0', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

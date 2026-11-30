@@ -855,7 +855,7 @@ const Engine = (() => {
     const finish = (ok) => { s.log = s.log.concat(ev.map(([c, t]) => ({ c, t }))).slice(-80); return { s, ev, ok }; };
     const fail = (t) => { ev.push(['info', t]); return finish(false); };
     if (s.dead && cmd.t !== 'respawn') return fail('You are dead. That tends to limit your options.');
-    if (s.combat && !['attack', 'flee', 'use'].includes(cmd.t)) return fail('Not now. Something is trying to kill you.');
+    if (s.combat && !['attack', 'flee', 'use', 'sneak'].includes(cmd.t)) return fail('Not now. Something is trying to kill you.');
     const c = s.char, L = s.loc;
 
     switch (cmd.t) {
@@ -1259,7 +1259,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.0', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.1', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1842,6 +1842,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.6.1', 'Fix: Sneak past was always refused ("Not now. Something is trying to kill you"). It works now.'],
   ['0.6', 'The log has its own tab on phones; Map and Cabin show what your last action did. The bottom bar is only for walking: search rooms from Here. Up to 3 characters, each with its own mode, woods and cabin (for example a Scavenger and a Hardcore run side by side). Your existing run becomes character 1.'],
   ['0.5.2', 'Fairer start: no noises or traps within 2 blocks of the cabin, and at most one noise per place. Meadows are easier to see in dark mode.'],
   ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas. (0.5.1: the radio mast end goal is gone again. There is no way out: the end is your death.)'],

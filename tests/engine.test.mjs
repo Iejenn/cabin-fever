@@ -36,6 +36,20 @@ const run = () => { let s = E.newGame('survivor', 'fixed'); for (const c of [{ t
 assert.equal(run(), run(), 'engine is not deterministic');
 console.log('determinism: ok');
 
+// 2b) every action the game offers during a fight must actually be allowed
+// (sneaking was once offered but blocked; this would have caught it)
+{
+  let hits = 0, slipped = 0;
+  for (let i = 0; i < 300; i++) {
+    const s = E.newGame('survivor', 'sneak' + i); s.loc = { k: 'woods', x: 3, y: 3 }; s.world['3,3'] = { by: 'you', day: 1, u: 0 };
+    s.combat = { e: 'hiker', hp: 14, max: 14, m: 1, aware: false };
+    for (const a of E.actions(s)) { const r = E.resolve(s, a.cmd); assert.ok(r.ok, `offered action "${a.label}" was refused: ${r.ev[0][1]}`); }
+    const r = E.resolve(s, { t: 'sneak' }); hits++; if (!r.s.combat) slipped++;
+  }
+  assert.ok(slipped > hits * 0.3 && slipped < hits * 0.8, `sneak success rate looks wrong: ${slipped}/${hits}`);
+  console.log(`fight actions allowed: ok (sneak at level 1 succeeded ${slipped}/${hits})`);
+}
+
 // 3) balance bot: loots nearby by day, barricades and sleeps at night (Hardcore)
 function bot(seed) {
   let s = E.newGame('hardcore', seed), n = 0; const act = (c) => { s = E.resolve(s, c).s; n++; };
