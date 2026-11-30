@@ -1051,8 +1051,12 @@ const Engine = (() => {
       }
       case 'respawn': {
         if (!s.dead || s.dead.final) return fail('There is no coming back from this one.');
-        s.dead = null; s.loc = { k: 'cabin' }; c.hp = 60; c.food = Math.max(c.food, 40); c.en = Math.max(c.en, 60);
-        ev.push(['info', 'You come to on the cabin floor, hours later. You do not remember getting here. Best not to ask.']);
+        // Survivor and Scavenger pick where to wake up: Walt's cabin, one of your own cabins, or an outpost
+        const at = cmd.at && s.world[cmd.at];
+        if (cmd.at && !(at && at.post)) return fail('You can only wake up at Walt\'s cabin, your own cabins or your outposts.');
+        s.dead = null; c.hp = 60; c.food = Math.max(c.food, 40); c.en = Math.max(c.en, 60);
+        if (at) { const [x, y] = cmd.at.split(',').map(Number); s.loc = { k: 'woods', x, y, hole: true }; at.sh = at.sh || { hp: 30, max: 90 }; ev.push(['info', `You come to on the floor of your ${at.cabin ? 'cabin' : 'outpost'}, ${where(x, y).toLowerCase()}, hours later. You do not remember getting here. Best not to ask.`]); }
+        else { s.loc = { k: 'cabin' }; ev.push(['info', 'You come to on the cabin floor, hours later. You do not remember getting here. Best not to ask.']); }
         tick(s, 360, ev, rng);
         break;
       }
@@ -1063,7 +1067,13 @@ const Engine = (() => {
 
   function actions(s) {
     const A = []; const a = (label, cmd, kind = '', group = 'main') => A.push({ label, cmd, kind, group });
-    if (s.dead) { if (!s.dead.final) a('Wake up at the cabin', { t: 'respawn' }, 'main'); return A; }
+    if (s.dead) {
+      if (!s.dead.final) {
+        a("Wake up at Walt's cabin", { t: 'respawn' }, 'main');
+        for (const [k, w] of Object.entries(s.world)) if (w.post) { const [x, y] = k.split(',').map(Number); a(`Wake up at your ${w.cabin ? 'cabin' : 'outpost'} · ${where(x, y).replace(' of the cabin', '')}`, { t: 'respawn', at: k }, 'main'); }
+      }
+      return A;
+    }
     if (s.combat) { if (s.combat.aware === false) { a('Sneak past', { t: 'sneak' }, 'main'); a('Ambush', { t: 'attack' }, 'danger'); return A; } a('Attack', { t: 'attack' }, 'danger'); if (s.loc.k !== 'cabin') a('Run for it', { t: 'flee' }); return A; }
     const L = s.loc;
     if (L.k === 'cabin') {
@@ -1148,5 +1158,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

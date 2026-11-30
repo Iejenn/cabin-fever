@@ -560,7 +560,7 @@ const HOWTO = [
   ['Your cabin', 'Barricade the door and windows with planks and nails. Build a sawbench (logs into planks), workbench, fence or stone wall, lookout, reinforced door and shutters. The pantry holds 40 food; a food storage on your land adds 150. The Cabin tab lists all your land and fences.'],
   ['Exploring', 'Every place has its own rooms or areas to search (30 minutes each), with their own loot. Tap a square on the map to see the rooms and possible finds. Some rooms have a surprise: a noise (an enemy, plus bonus loot if you win), a locked door (a crowbar helps), a trap, or a hidden stash. Forests (logs), lakes (fish) and quarries (stone) never run out. Further away means better loot but nastier enemies.'],
   ['Skills', 'Combat, sneaking, scavenging, carpentry, survival and cooking get better as you use them, with no level cap. Tiredness lowers them until you sleep. Enemies that have not seen you can be snuck past or ambushed.'],
-  ['Dying', 'Scavenger: you wake up at the cabin with everything. Survivor: your bag stays where you died (go back for it) and you lose 10% of your skill experience. Hardcore: the run is over.'],
+  ['Dying', 'Scavenger: you wake up with everything. Survivor: your bag stays where you died (go back for it) and you lose 10% of your skill experience. Hardcore: the run is over. In Scavenger and Survivor you choose where to wake up: Walt\'s cabin, one of your own cabins, or an outpost.'],
 ];
 $('howto').innerHTML = HOWTO.map(([h, p]) => `<h4>${esc(h)}</h4><p>${esc(p)}</p>`).join('');
 const TREE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z" fill="currentColor"/></svg>';
@@ -715,7 +715,7 @@ function renderFight(D) {
 function renderDock(A) {
   const c = S.char, L = S.loc, night = E.isNight(S.t), ud = E.untilDark(S.t);
   let info = '', row = '';
-  if (S.dead) { row = S.dead.final ? `<button class="btn main" data-new="1">Start a new run</button>` : btn('Wake up at the cabin', { t: 'respawn' }, 'main'); info = `<span>${esc(S.dead.cause)}</span>`; }
+  if (S.dead) { row = S.dead.final ? `<button class="btn main" data-new="1">Start a new run</button>` : A.filter((a) => a.cmd.t === 'respawn').map((a) => btn(a.cmd.at ? esc(a.label.replace('Wake up at your cabin', 'Your cabin').replace('Wake up at your outpost', 'Outpost')) : "Walt's cabin", a.cmd, a.cmd.at ? '' : 'main')).join(''); info = `<span>${esc(S.dead.cause)}</span><span>${A.some((a) => a.cmd.at) ? 'Wake up where?' : ''}</span>`; }
   else if (S.combat) {
     // the fight itself is in the pop-up window; the bar just reopens it
     row = `<button class="btn danger" data-showfight="1">Back to the fight</button>`;
@@ -1005,6 +1005,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.9.1', 'Survivor and Scavenger: when you die, choose where to wake up: Walt\'s cabin, one of your own cabins, or an outpost.'],
   ['0.9', 'Build your own cabin: a fixed base for exploring further out. Pick open ground, forest or a searched-out place at least 6 blocks from Walt\'s, and build it in 3 steps of 2 hours (foundation, walls, roof): 28 planks, 14 nails and 4 scrap in total. Materials you drop on the spot count, so you can bring them over several trips. Your cabin has a stash, a barricade up to 250, and you can go in any time. Up to 2. Outposts stay the quick, temporary option.'],
   ['0.8.1', 'Night attacks only hit the place where you spend the night. Holed up in a shelter or outpost, your cabin, fences and crops are left alone. Out in the open, nothing gets attacked, but the woods are full of them.'],
   ['0.8', 'The woods got a real layout: villages and small towns at road crossings (each shop at most once per village), dirt tracks leading off the road to farms and homesteads, and much more open meadow. New: houses with up to 9 rooms; big rooms like a garage or basement take a few searches (33%, 66%, done). Search everything searches a whole place in one tap and stops if something happens. Loot gets better further out: tools, weapons and first aid kits only turn up 5+ blocks from the cabin, and every 8 blocks gives an extra item per search. Outposts: turn a shelter into an outpost (4 planks, 2 nails) to get a stronger barricade, a stash, and a place you can hole up any time (max 3). Map: a yellow ring shows where you are, lighter squares are one step away, forests have a texture instead of an outline, your dropped bag shows as a bag. Your map starts fresh after this update; your cabin, land, stash and skills stay.'],

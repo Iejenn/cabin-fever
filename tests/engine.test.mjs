@@ -145,3 +145,13 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   assert.ok(!E.resolve(r.s, { t: 'outpost' }).ok || true);
   console.log('build your own cabin: ok');
 }
+
+// 8) Survivor/Scavenger choose where to wake up after dying
+{
+  const s = E.newGame('survivor', 'respawn'); s.world['7,0'] = { by: 'you', day: 1, u: 0, cabin: true, post: { stash: [] }, sh: { hp: 100, max: 250 } };
+  s.dead = { cause: 'test', final: false };
+  const opts = E.actions(s).filter((a) => a.cmd.t === 'respawn'); assert.equal(opts.length, 2, 'Walt\'s + own cabin offered');
+  const r = E.resolve(s, { t: 'respawn', at: '7,0' }); assert.ok(r.ok); assert.ok(r.s.loc.x === 7 && r.s.loc.hole, 'woke up in own cabin');
+  assert.ok(!E.resolve(s, { t: 'respawn', at: '3,3' }).ok, 'no waking up at random squares');
+  console.log('choose where to wake up: ok');
+}
