@@ -49,6 +49,9 @@ const Engine = (() => {
     nails: { n: 'Nails', w: 1, k: 'mat', d: 'A rusty handful.' },
     scrap: { n: 'Scrap metal', w: 1, k: 'mat', d: 'For the workbench and the lookout.' },
     seeds: { n: 'Seed packet', w: 1, k: 'mat', d: 'Potatoes, says the packet. Optimistically.' },
+    carpart: { n: 'Car battery & plugs', w: 2, k: 'mat', d: 'With 3 scrap metal, this gets a dead car going again.' },
+    gascan: { n: 'Gas can', w: 3, k: 'mat', d: 'Full. Pour it into your car for 20 blocks of driving.' },
+    shotgun: { n: "Walt's shotgun", w: 4, k: 'weapon', dmg: [12, 20] },
   };
   const FISTS = { n: 'Fists', dmg: [2, 5] };
   ITEMS.grilled = { n: 'Grilled fish', w: 1, k: 'food', food: 35, d: 'Smoky, flaky, nobody got sick. A triumph.' };
@@ -68,7 +71,22 @@ const Engine = (() => {
   const lvl = (xp) => { let L = 1; xp = xp || 0; while (xp >= xpFor(L)) L++; return L; };
   // Tiredness drags every skill down until you sleep
   const tiredPenalty = (en) => en < 10 ? 3 : en < 25 ? 2 : en < 50 ? 1 : 0;
-  const eff = (s, k) => Math.max(1, lvl(s.char.sk[k] || 0) - tiredPenalty(s.char.en));
+  // Injuries: a fever or an infected cut makes every skill 1 level weaker until treated
+  const injPenalty = (c) => (c.inj && c.inj.fever ? 1 : 0) + (c.inj && c.inj.cut && c.inj.cut.inf ? 1 : 0);
+  const eff = (s, k) => Math.max(1, lvl(s.char.sk[k] || 0) - tiredPenalty(s.char.en) - injPenalty(s.char));
+  const INJURIES = {
+    sprain: { n: 'Sprained ankle', d: 'Walking takes 50% longer. Heals in a day; a bandage helps.' },
+    cut: { n: 'Deep cut', d: 'Bandage it within 12 hours or it gets infected.' },
+    infected: { n: 'Infected cut', d: 'Costs health every hour and weakens every skill. Painkillers or a first aid kit clear it.' },
+    fever: { n: 'Fever', d: 'Every skill a level weaker and energy drains faster. Painkillers or a first aid kit help; it passes in a day.' },
+  };
+  const injList = (c) => { const i = c.inj || {}, out = []; if (i.sprain) out.push('sprain'); if (i.cut) out.push(i.cut.inf ? 'infected' : 'cut'); if (i.fever) out.push('fever'); return out; };
+  function hurt(s, ev, kind) {
+    const c = s.char; c.inj = c.inj || {};
+    if (kind === 'sprain' && !c.inj.sprain) { c.inj.sprain = 24 * 60; ev.push(['alert', 'You land badly. Sprained ankle: walking is slower until it heals (a bandage helps).']); }
+    if (kind === 'cut' && !c.inj.cut) { c.inj.cut = { t: 0 }; ev.push(['alert', 'That one opened you up. A deep cut: bandage it within 12 hours or it gets infected.']); }
+    if (kind === 'fever' && !c.inj.fever) { c.inj.fever = 24 * 60; ev.push(['alert', 'You are burning up. Fever: every skill is weaker and you tire faster. Painkillers help.']); }
+  }
   const b = (s, k) => eff(s, k) - 1; // bonus steps above level 1
   function gain(s, ev, k, n) {
     const before = lvl(s.char.sk[k] || 0); s.char.sk[k] = (s.char.sk[k] || 0) + n; const after = lvl(s.char.sk[k]);
@@ -121,7 +139,7 @@ const Engine = (() => {
     clearing: [['Berry bushes', [['berries', 4], ['seeds', 1]]], ['Old shed', [['seeds', 2], ['plank', 1], ['nails', 1]]]],
     logging: [['Timber stacks', [['plank', 3], ['log', 2]], 2], ['Tool shed', [['nails', 3], ['fireaxe', 1], ['scrap', 1]]], ["Foreman's trailer", [['jerky', 2], ['whiskey', 1], ['nails', 1]]]],
     ranger: [['Front desk', [['bandage', 2], ['jerky', 1]]], ['First aid room', [['medkit', 1], ['bandage', 2], ['pills', 1]]], ['Equipment locker', [['crowbar', 1], ['nails', 1], ['scrap', 1]]]],
-    gas: [['Shop shelves', [['trailmix', 3], ['jerky', 2], ['energy', 2]], 2], ['Back storage', [['peaches', 1], ['mystery', 2], ['beans', 1]]], ['Repair bay', [['scrap', 2], ['nails', 2]]]],
+    gas: [['Shop shelves', [['trailmix', 3], ['jerky', 2], ['energy', 2]], 2], ['Back storage', [['peaches', 1], ['mystery', 2], ['beans', 1], ['gascan', 1]]], ['Repair bay', [['scrap', 2], ['nails', 2], ['carpart', 1], ['gascan', 1]]]],
     campground: [['Tents', [['trailmix', 2], ['beans', 1], ['bandage', 1]]], ['Camp store', [['beans', 2], ['whiskey', 1]]], ['Woodpile', [['plank', 2], ['nails', 1]]]],
     stand: [['The platform', [['jerky', 2], ['machete', 1]]], ['Supply box', [['plank', 2], ['nails', 2]]]],
     bus: [['Seats', [['trailmix', 2], ['scrap', 1]]], ["Driver's cabin", [['pills', 1], ['bandage', 1]]], ['Luggage hold', [['scrap', 2], ['nails', 2]]]],
@@ -134,14 +152,14 @@ const Engine = (() => {
     road: [['Ditch', [['scrap', 2], ['nails', 1], ['mystery', 1]]]],
     diner: [['Counter', [['peaches', 1], ['jerky', 1]]], ['Kitchen', [['beans', 2], ['machete', 1], ['energy', 2]]], ['Storage room', [['beans', 1], ['nails', 1], ['whiskey', 1]]]],
     motel: [['Reception', [['bandage', 1], ['trailmix', 1]]], ['Room 4', [['pills', 1], ['bandage', 1]]], ['Room 9', [['whiskey', 1], ['mystery', 1]]], ['Maintenance closet', [['nails', 3], ['plank', 2]]]],
-    hardware: [['Front aisles', [['nails', 4], ['plank', 1]]], ['Tool wall', [['crowbar', 1], ['fireaxe', 1]]], ['Back storage', [['nails', 4], ['scrap', 2]], 3]],
+    hardware: [['Front aisles', [['nails', 4], ['plank', 1]]], ['Tool wall', [['crowbar', 1], ['fireaxe', 1]]], ['Back storage', [['nails', 4], ['scrap', 2], ['gascan', 0.6]], 3]],
     trailer: [['Blue trailer', [['beans', 2], ['mystery', 1]]], ['Rusty trailer', [['nails', 2], ['scrap', 1]]], ["Owner's office", [['whiskey', 1], ['nails', 2], ['beans', 1]]]],
     orchard: [['Apple trees', [['apple', 5]]], ["Picker's hut", [['seeds', 1], ['plank', 1], ['apple', 2]]]],
     barn: [['Hay loft', [['seeds', 1], ['plank', 2]], 2], ['Stalls', [['nails', 2], ['scrap', 1]]], ['Workshop corner', [['nails', 3], ['shovel', 1]]]],
     marsh: [['Reed beds', [['berries', 2], ['fish', 1]]]],
     cave: [['Entrance', [['stone', 2], ['scrap', 1]]], ['Old camp', [['jerky', 1], ['whiskey', 1], ['nails', 1]]]],
     // houses: lots of rooms, and the big ones (garage, basement, attic) take several searches
-    house: [['Living room', [['beans', 1], ['whiskey', 1], ['bandage', 1], ['mystery', 1]], 2], ['Kitchen', [['beans', 3], ['peaches', 2], ['mystery', 2], ['energy', 1]], 2], ['Bedroom', [['bandage', 2], ['pills', 1], ['whiskey', 1]], 1], ["Kids' room", [['trailmix', 2], ['bandage', 1]], 1], ['Bathroom', [['pills', 2], ['bandage', 2], ['medkit', 1]], 1], ['Basement', [['beans', 2], ['peaches', 2], ['plank', 2], ['nails', 2]], 2], ['Garage', [['nails', 3], ['scrap', 3], ['plank', 2], ['shovel', 1], ['crowbar', 1]], 3], ['Attic', [['scrap', 1], ['mystery', 1], ['plank', 2], ['whiskey', 1]], 2], ['Garden shed', [['seeds', 2], ['nails', 2], ['plank', 1], ['shovel', 1]], 1]],
+    house: [['Living room', [['beans', 1], ['whiskey', 1], ['bandage', 1], ['mystery', 1]], 2], ['Kitchen', [['beans', 3], ['peaches', 2], ['mystery', 2], ['energy', 1]], 2], ['Bedroom', [['bandage', 2], ['pills', 1], ['whiskey', 1]], 1], ["Kids' room", [['trailmix', 2], ['bandage', 1]], 1], ['Bathroom', [['pills', 2], ['bandage', 2], ['medkit', 1]], 1], ['Basement', [['beans', 2], ['peaches', 2], ['plank', 2], ['nails', 2]], 2], ['Garage', [['nails', 3], ['scrap', 3], ['plank', 2], ['shovel', 1], ['crowbar', 1], ['carpart', 0.6], ['gascan', 0.8]], 3], ['Attic', [['scrap', 1], ['mystery', 1], ['plank', 2], ['whiskey', 1]], 2], ['Garden shed', [['seeds', 2], ['nails', 2], ['plank', 1], ['shovel', 1]], 1]],
     sawmill: [['Log yard', [['log', 3], ['plank', 2]], 2], ['Saw hall', [['plank', 3], ['nails', 2]]], ["Foreman's office", [['nails', 3], ['scrap', 1]]]],
   };
   const HAS_DOORS = ['house', 'logging', 'ranger', 'gas', 'farm', 'quarry', 'summer', 'diner', 'motel', 'hardware', 'trailer', 'barn', 'sawmill', 'chapel'];
@@ -174,6 +192,7 @@ const Engine = (() => {
     lumberjack: { n: 'Zombie lumberjack', hp: 26, dmg: [5, 10], t: 3, z: 1, d: 'Plaid shirt. Big beard. Still has the axe.' },
     bloater: { n: 'Bloated zombie', hp: 30, dmg: [5, 11], t: 3, z: 1, d: 'Big, slow, gassy. Do not hit it near your face.' },
     hunter: { n: 'Zombie hunter', hp: 34, dmg: [6, 12], t: 4, z: 1, d: 'Blaze-orange vest. He tracks you by smell now.' },
+    walt: { n: 'Zombie Walt', hp: 70, dmg: [7, 14], t: 99, z: 1, d: 'Flannel shirt, reading glasses on a cord, a shopping list in his pocket. Uncle Walt. He made it to town after all, then came most of the way back.' },
     screamer: { n: 'Screamer zombie', hp: 38, dmg: [6, 13], t: 4, z: 1, night: true, d: 'You hear it a mile off. Then it is right here.' },
   };
   const DROPS = [['scrap', 3], ['nails', 2], ['beans', 1], ['jerky', 2], ['bandage', 2], ['plank', 2]];
@@ -198,6 +217,10 @@ const Engine = (() => {
     { n: 'Walls', cost: { plank: 12, nails: 6 }, d: 'Plank by plank, the walls go up. It starts to look like something.' },
     { n: 'Roof, door and shutters', cost: { plank: 8, nails: 4, scrap: 4 }, d: 'A roof, a real door with a bolt, shutters on the windows.' },
   ];
+  // The car: one per run. Some abandoned cars can be fixed (1 car battery & plugs, 3 scrap).
+  // Roads and dirt tracks only, 5 minutes a block, no energy, 1 fuel per block. Fill it up with gas cans.
+  const CAR_MINS = 5, TANK = 40;
+  const runner = (x, y) => tileAt(x, y).type === 'car' && srng(WORLD_SEED, 'runner', x, y)() < 0.35;
   const isPost = (w) => w && w.post && !w.cabin;
   const nCabins = (s) => Object.values(s.world).filter((w) => w.cabin || w.site).length;
   // paying for a building site: from your bag and whatever you left on the ground there
@@ -260,13 +283,15 @@ const Engine = (() => {
   // so a skilled player can hold out indefinitely if they keep ranging further for materials.
   const threat = (day) => 1.2 * Math.min(day, 14) + 0.35 * Math.max(0, day - 14);
   const isBlood = (day) => day % 7 === 0;
-  const WEATHER = { clear: { n: 'Clear' }, rain: { n: 'Rain', d: 'Fewer of them out, slower going, the fish are biting.' }, fog: { n: 'Fog', d: 'Easier to sneak, fewer encounters, hard to see far.' } };
-  const weatherOf = (s, day) => { if (day <= 1) return 'clear'; const v = srng(s.rs, 'wx', day)(); return v < 0.55 ? 'clear' : v < 0.8 ? 'rain' : 'fog'; };
+  // Winter: the last week of every 4 weeks (days 22-28, 50-56...). Snow, frozen lakes, no harvest, and you need firewood at night.
+  const isWinter = (day) => (day - 1) % 28 >= 21;
+  const WEATHER = { snow: { n: 'Snow', d: 'Winter. Walking is slow, the lakes are frozen and nothing grows. Burn a log each night or freeze.' }, clear: { n: 'Clear' }, rain: { n: 'Rain', d: 'Fewer of them out, slower going, the fish are biting.' }, fog: { n: 'Fog', d: 'Easier to sneak, fewer encounters, hard to see far.' } };
+  const weatherOf = (s, day) => { if (day <= 1) return 'clear'; const v = srng(s.rs, 'wx', day)(); if (isWinter(day)) return v < 0.55 ? 'snow' : v < 0.85 ? 'clear' : 'fog'; return v < 0.55 ? 'clear' : v < 0.8 ? 'rain' : 'fog'; };
   const wx = (s) => weatherOf(s, dayOf(s.t));
-  const blockMins = (s) => (s.char.bike ? 10 : 20) * (wx(s) === 'rain' ? 1.25 : 1);
+  const blockMins = (s) => (s.char.bike ? 10 : 20) * (wx(s) === 'rain' ? 1.25 : 1) * (isWinter(dayOf(s.t)) ? 1.4 : 1);
   // Roads (and the cabin porch) are quick going: road-to-road steps take half the time and energy, stacking with the bike
   const roadish = (x, y) => (!x && !y) || tileAt(x, y).road;
-  const stepMins = (s, fx, fy, tx, ty) => blockMins(s) / (roadish(fx, fy) && roadish(tx, ty) ? 2 : 1);
+  const stepMins = (s, fx, fy, tx, ty) => (s.loc && s.loc.car ? CAR_MINS : blockMins(s) / (roadish(fx, fy) && roadish(tx, ty) ? 2 : 1) * (s.char.inj && s.char.inj.sprain ? 1.5 : 1));
   const untilDawn = (t) => ((6 * 60 - (t % 1440)) + 1440) % 1440;
   const untilDark = (t) => { const h = hourOf(t); if (isNight(t)) return 0; return (20 - h) * 60 - (t % 60); };
 
@@ -413,9 +438,12 @@ const Engine = (() => {
     return s;
   }
 
+  // you can always see the squares right next to you: they show on the map before you set foot on them
+  function peek(s, x, y) { s.seen = s.seen || {}; for (const [dx, dy] of Object.values(DIRS)) { const k = key(x + dx, y + dy); if (!s.world[k]) s.seen[k] = 1; } }
   function discover(s, x, y, ev) {
     const k = key(x, y);
     s.stats = s.stats || {}; s.stats.far = Math.max(s.stats.far || 0, Math.abs(x) + Math.abs(y));
+    if (s.seen) delete s.seen[k];
     if (!s.world[k]) { s.world[k] = { by: 'you', day: dayOf(s.t), u: 0 }; s.char.found++; ev.push(['good', 'New ground. Nobody has mapped this spot before you.']); }
     return s.world[k];
   }
@@ -486,12 +514,20 @@ const Engine = (() => {
       // energy: awake drains ~1 per 15 min, sleep restores 12 per hour; at 0 you start losing health
       if (rate !== 1) c.en = Math.min(100, c.en + step / 5);
       else { c.eacc += step; while (c.eacc >= 20) { c.eacc -= 20; if (c.en > 0) c.en--; else { c.hp -= 1; exhausted = true; } } }
+      if (c.inj) {
+        const i = c.inj;
+        if (i.sprain) { i.sprain -= step; if (i.sprain <= 0) { delete i.sprain; ev.push(['good', 'Your ankle feels fine again.']); } }
+        if (i.fever) { i.fever -= step; if (i.fever <= 0) { delete i.fever; ev.push(['good', 'The fever breaks. You feel human again.']); } }
+        if (i.cut) { i.cut.t += step; if (!i.cut.inf && i.cut.t >= 12 * 60) { i.cut.inf = true; ev.push(['alert', 'Your cut is hot and red. Infected: you lose health every hour until you take painkillers or use a first aid kit.']); } if (i.cut.inf && (s.t % 60) === 0) { c.hp -= 1; } }
+        if (i.fever && rate === 1) c.eacc += step * 0.4; // fever: energy drains faster
+      }
       needs(s, ev);
-      if (c.hp <= 0) { die(s, ev, starving ? 'Starved to death' : 'Collapsed from exhaustion', rng); break; }
+      if (c.hp <= 0) { die(s, ev, c.inj && c.inj.cut && c.inj.cut.inf ? 'Died of an infected wound' : starving ? 'Starved to death' : 'Collapsed from exhaustion', rng); break; }
       if (s.t % 60 === 0) {
         const h = hourOf(s.t);
         if (h === 18) ev.push(['bad', isBlood(dayOf(s.t)) ? 'The sun is setting red. Tonight is a Blood Moon: twice as many of them, and angrier. Two hours until dark.' : 'The light is going. Two hours until dark.']);
         if (h === 20) { s.night = { snap: Object.fromEntries(Object.entries(s.def).map(([k, d]) => [k, d.hp])), lsnap: Object.fromEntries(Object.entries(s.claims || {}).filter(([, cl]) => cl.fence).map(([k, cl]) => [k, cl.fence.hp])), raided: false, lost: 0 }; ev.push(['bad', isBlood(dayOf(s.t)) ? 'Blood Moon. The whole forest is moving.' : s.loc.k === 'cabin' ? 'Night falls. You hear them in the trees.' : s.loc.hole ? 'Night falls. You hold your breath behind your barricade, far from home.' : 'Night falls, and you are not home. Bad. Very bad.']); }
+        if ((h >= 20 || h <= 5) && s.night && isWinter(dayOf(s.t - 360))) cold(s, ev, rng);
         if ((h >= 21 || h <= 5) && s.night) wave(s, ev, rng);
         if (h === 6) dawn(s, ev);
       }
@@ -501,9 +537,24 @@ const Engine = (() => {
     if (exhausted && !s.dead) ev.push(['bad', 'You are dead on your feet. Exhaustion is costing you health. Sleep.']);
   }
 
+  // a winter night: burn one log where you are (stash, bag, outpost or cabin stash) or freeze
+  function cold(s, ev, rng) {
+    if (s.dead || s.night.warm) return;
+    const L = s.loc, w = L.k === 'woods' ? s.world[key(L.x, L.y)] : null;
+    const pools = [s.char.inv]; if (L.k === 'cabin') pools.unshift(s.stash); if (w && L.hole && w.post) pools.unshift(w.post.stash);
+    const sheltered = L.k === 'cabin' || L.hole;
+    const p = sheltered && pools.find((l) => count(l, 'log'));
+    if (p) { remove(p, 'log'); s.night.warm = true; ev.push(['good', 'You get a fire going. One log, and the cold stays outside.']); return; }
+    if (!s.night.coldMsg) { s.night.coldMsg = true; ev.push(['alert', sheltered ? 'No firewood. It is going to be a long, cold night (health loss every hour). Keep logs in the stash for winter.' : 'Out in the open on a winter night. The cold bites (health loss every hour).']); }
+    s.char.hp -= 2; if (!s.night.fev && rng() < 0.12) { s.night.fev = true; hurt(s, ev, 'fever'); }
+    if (s.char.hp <= 0) die(s, ev, 'Froze to death', rng);
+  }
   function dawn(s, ev) {
-    const w = wx(s);
-    if (w !== 'clear') { ev.push(['info', `Weather today: ${WEATHER[w].n.toLowerCase()}. ${WEATHER[w].d}`]); tip(s, ev, 'wx', 'Weather changes every day. Rain: fewer encounters, slower walking, better fishing. Fog: easier sneaking, fewer encounters.'); }
+    const w = wx(s), today = dayOf(s.t);
+    if ((today - 1) % 28 === 18) ev.push(['alert', 'The air has a bite to it. Winter comes in 3 days: lakes freeze, nothing grows, and you need a log for the fire every night. Stock up.']);
+    if ((today - 1) % 28 === 21) ev.push(['alert', 'Winter is here. Snow slows you down, lakes are frozen, and every night costs a log for the fire.']);
+    if ((today - 1) % 28 === 0 && today > 1) ev.push(['good', 'The snow is melting. Winter is over; the lakes and fields wake up.']);
+    if (w !== 'clear' && w !== 'snow') { ev.push(['info', `Weather today: ${WEATHER[w].n.toLowerCase()}. ${WEATHER[w].d}`]); tip(s, ev, 'wx', 'Weather changes every day. Rain: fewer encounters, slower walking, better fishing. Fog: easier sneaking, fewer encounters.'); }
     const n = s.night;
     if (n) {
       const parts = Object.entries(s.def).filter(([k]) => n.snap[k] !== undefined).map(([k, d]) => `${d.n.toLowerCase()} ${n.snap[k]}→${d.hp}`);
@@ -522,6 +573,7 @@ const Engine = (() => {
         if (cl.trampled) { cl.trampled = false; let lost = 0; for (const it of s.stash.slice()) if (ITEMS[it.id].k === 'food' && lost < 6) { const m = Math.min(it.n, 6 - lost); remove(s.stash, it.id, m); lost += m; } if (lost) ev.push(['bad', `Something got into your food storage last night: ${lost} food gone. Fence it.`]); }
         continue;
       }
+      if (isWinter(dayOf(s.t))) { cl.trampled = false; continue; }
       if (cl.trampled) { cl.trampled = false; ev.push(['bad', `Your ${U.n.toLowerCase()} got trampled in the night. No harvest today. A fence would have helped.`]); }
       else { const over = toPantry(s, U.crop, U.yield), got = U.yield - over; ev.push([got ? 'good' : 'bad', `Harvest from your ${U.n.toLowerCase()}: ${got} ${U.crop === 'potato' ? 'potatoes' : 'apples'} into the pantry${over ? `, ${over} spoiled because the pantry is full` : ''}.`]); }
     }
@@ -581,6 +633,31 @@ const Engine = (() => {
     const counts = {}; for (const id of got) counts[id] = (counts[id] || 0) + 1;
     ev.push(['good', `${room.n}${tag}: you find ${Object.entries(counts).map(([id, k]) => (k > 1 ? k + '× ' : '') + ITEMS[id].n).join(', ')}.`]);
   }
+  // Walt's trail: 9 pages of his notebook, found further and further out, and then Walt himself.
+  const WALT = [
+    "Day 1. Power's out in town too, says the radio. Going in for supplies. Beans, batteries, whiskey. Back Tuesday.",
+    "The road to town is blocked by a jackknifed truck. Taking the long way. The Hendersons waved at me. Not in a friendly way.",
+    "Slept in a car. Something knocked on the window all night. I did not answer. Mother raised me right.",
+    "Found a dog. Lost the dog. The dog found a better offer. Can't blame him.",
+    "Traded my watch for a can of peaches with a man who would not stop smiling. Should have kept the watch.",
+    "Something bit me in the hardware store. Small bite. Probably a raccoon. Probably.",
+    "Fever. Hands shaking. Writing this so whoever finds it knows: the cabin key is under the third porch board.",
+    "Can't remember why I'm walking. Something about Tuesday. The ranger station has a radio. Going there.",
+    "Ranger station. Radio's dead. So am I, probably, soon. If you're reading this, kid: don't touch the whiskey. Love, Walt.",
+  ];
+  const WALT_PLACES = ['house', 'farm', 'ranger', 'campground', 'logging', 'motel', 'chapel', 'gas', 'diner', 'trailer', 'summer', 'barn', 'hardware', 'car', 'bus'];
+  // where Walt ended up: the nearest ranger station at least 14 blocks out (same for everyone)
+  let waltAt = null;
+  function waltSpot() {
+    if (waltAt) return waltAt;
+    for (let r = 14; r < 80 && !waltAt; r++) for (let dx = -r; dx <= r && !waltAt; dx++) for (const dy of [r - Math.abs(dx), -(r - Math.abs(dx))]) if (tileAt(dx, dy).type === 'ranger') { waltAt = [dx, dy]; break; }
+    return waltAt || [14, 14];
+  }
+  function waltPage(s, ev, rng, T, d) {
+    const n = s.walt || 0; if (n >= WALT.length || !WALT_PLACES.includes(T.type) || d < 2 + n * 2 || rng() > 0.08) return;
+    s.walt = n + 1; ev.push(['good', `A page from Walt's notebook (${s.walt}/${WALT.length}): "${WALT[n]}"`]);
+    if (s.walt === WALT.length) { const [x, y] = waltSpot(); s.seen = s.seen || {}; if (!s.world[key(x, y)]) s.seen[key(x, y)] = 1; ev.push(['alert', `The last page. Walt went to the ranger station ${where(x, y).toLowerCase()}. It is marked on your map.`]); }
+  }
   // how many more times a room can be searched
   const roomLeft = (w, room) => Math.max(0, room.dp - (+(w.r && w.r[room.i]) || 0));
   // One go at one room. Rooms with depth (a garage, a basement) take several goes: 33%, 66%, done.
@@ -602,10 +679,11 @@ const Engine = (() => {
     w.r[room.i] = (+w.r[room.i] || 0) + 1; w.u++; s.stats.searched = (s.stats.searched || 0) + 1; tire(s, 2); gain(s, ev, 'scavenging', 2); tick(s, mins, ev, rng); if (s.dead || s.combat) return;
     if (first && room.ev === 'trap') {
       if (rng() < 0.35 + 0.5 * fade(b(s, 'survival'), 0.93)) ev.push(['good', 'You spot a tripwire across the doorway just in time and step over it.']);
-      else { const dmg = rint(rng, 6, 12); c.hp -= dmg; ev.push(['bad', `${pick(rng, ['A tripwire and a falling paint can.', 'The floor gives way under you.', 'A rusty bear trap, hidden under a rug.'])} -${dmg} health.`]); if (c.hp <= 0) { die(s, ev, `Killed by a trap in a ${room.n.toLowerCase()}`, rng); return; } needs(s, ev); }
+      else { const dmg = rint(rng, 6, 12); c.hp -= dmg; ev.push(['bad', `${pick(rng, ['A tripwire and a falling paint can.', 'The floor gives way under you.', 'A rusty bear trap, hidden under a rug.'])} -${dmg} health.`]); if (c.hp <= 0) { die(s, ev, `Killed by a trap in a ${room.n.toLowerCase()}`, rng); return; } if (rng() < 0.5) hurt(s, ev, 'sprain'); needs(s, ev); }
     }
     if (first && room.ev === 'cache') { bonus += 2; ev.push(['good', 'A loose floorboard. Under it: somebody\'s hidden stash.']); }
     lootRoom(s, ev, rng, room, d, bonus, room.dp > 1 ? ` (${Math.round(100 * w.r[room.i] / room.dp)}%)` : '');
+    waltPage(s, ev, rng, T, d);
     // small chance of the best find in the woods: a bike (only one per run), better odds further out
     if (!c.bike && !s.bikeOut && rng() < (BIKE_SPOTS.includes(T.type) ? 0.05 : 0.012) * (1 + Math.min(d, 20) / 10)) { c.bike = true; ev.push(['good', 'Under a tarp: an old bike. Flat-ish tyres, rusty chain, rides fine. Travel takes half the time and half the energy.']); }
     encounter(s, ev, rng, 0.03);
@@ -614,6 +692,7 @@ const Engine = (() => {
     const E = ENEMIES[s.combat.e];
     if (rng() < 0.15 + 0.35 * fade(b(s, 'combat'), 0.95)) { ev.push(['info', `The ${E.n.toLowerCase()} misses.`]); return; }
     const d = Math.round(rint(rng, E.dmg[0], E.dmg[1]) * (s.combat.m || 1)); s.char.hp -= d;
+    if (d >= 8 && s.char.hp > 0 && rng() < 0.2) hurt(s, ev, 'cut');
     ev.push(['bad', `The ${E.n.toLowerCase()} hits you for ${d}.`]);
     if (s.char.hp <= 0) die(s, ev, `Killed by a ${E.n.toLowerCase()}`, rng); else needs(s, ev);
   }
@@ -628,27 +707,47 @@ const Engine = (() => {
   function step(s, ev, rng, dir, verbose) {
     const c = s.char, L = s.loc, D = DIRS[dir], fx = L.x, fy = L.y;
     const mins = stepMins(s, fx, fy, fx + D[0], fy + D[1]), onRoad = roadish(fx, fy) && roadish(fx + D[0], fy + D[1]);
-    L.x += D[0]; L.y += D[1]; discover(s, L.x, L.y, ev); gain(s, ev, 'survival', 1); tire(s, (c.bike ? 0.5 : 1) * (onRoad ? 0.5 : 1));
+    L.x += D[0]; L.y += D[1]; discover(s, L.x, L.y, ev); peek(s, L.x, L.y); gain(s, ev, 'survival', 1); tire(s, (c.bike ? 0.5 : 1) * (onRoad ? 0.5 : 1));
     const T = tileAt(L.x, L.y);
     if (verbose) ev.push(['move', `You ${c.bike ? 'ride' : 'head'} ${D[2]}${onRoad ? ' along the road' : ''}. ${L.x || L.y ? `${T.n}, ${where(L.x, L.y).toLowerCase()}.` : 'Back at the cabin.'}`]);
     tick(s, mins, ev, rng); if (s.dead || s.combat) return;
     if (T.rooms.length) tip(s, ev, 'rooms', 'Places have rooms or areas to search, each with its own loot. Big rooms like a garage take a few goes. Search everything does it all in one go and stops if something happens.');
     if (T.rooms.some((r) => r.ev === 'noise')) tip(s, ev, 'noise', 'A room marked "you hear something" has an enemy inside. Win the fight and you get extra loot. Skip it if you are hurt.');
     if (verbose) { const w = s.world[key(L.x, L.y)]; if (w.bike) ev.push(['good', 'Your bike is lying here where you fell.']); if (w.body) ev.push(['good', 'Your dropped bag is here.']); }
+    if (meetWalt(s, ev)) return;
     encounter(s, ev, rng, 0);
+  }
+  // with all 9 pages, Walt waits at his ranger station
+  function meetWalt(s, ev) {
+    const L = s.loc; if (s.dead || s.combat || (s.walt || 0) < WALT.length || s.waltDone || L.k !== 'woods' || L.car) return false;
+    const [wx0, wy0] = waltSpot(); if (L.x !== wx0 || L.y !== wy0) return false;
+    const hp = 70 + 3 * Math.max(0, dayOf(s.t) - 10); s.combat = { e: 'walt', hp, max: hp, m: 1, aware: true, walt: true };
+    ev.push(['bad', `Someone is sitting by the dead radio. He turns around. ${ENEMIES.walt.d}`]); return true;
+  }
+  // one block by car: roads and dirt tracks only, no energy, hardly any time, no encounters on the way
+  function drive(s, ev, rng, dir, verbose) {
+    const L = s.loc, D = DIRS[dir], nx = L.x + D[0], ny = L.y + D[1];
+    if (!roadish(nx, ny)) { if (verbose) ev.push(['info', 'No road that way. The car stays on the tarmac (and dirt tracks).']); return false; }
+    if (s.car.fuel < 1) { ev.push(['alert', 'The engine coughs and dies. Out of fuel. Bring a gas can.']); L.car = false; return false; }
+    L.x = nx; L.y = ny; s.car.x = nx; s.car.y = ny; s.car.fuel--; discover(s, nx, ny, ev); peek(s, nx, ny);
+    if (verbose) ev.push(['move', `You drive ${D[2]}. ${nx || ny ? `${tileAt(nx, ny).n}, ${where(nx, ny).toLowerCase()}.` : 'Back at the cabin.'} Fuel ${s.car.fuel}/${TANK}.`]);
+    tick(s, CAR_MINS, ev, rng);
+    if (s.car.fuel === 0 && !s.dead) { ev.push(['alert', 'The engine coughs and dies. Out of fuel. The car stays here until you bring a gas can.']); L.car = false; return false; }
+    return true;
   }
   // Fastest route over discovered squares (Dijkstra on minutes), so trips use roads when that is quicker.
   // Returns a list of directions, with .mins = total travel time.
   function pathTo(s, tx, ty) {
     const L = s.loc, sx = L.k === 'woods' ? L.x : 0, sy = L.k === 'woods' ? L.y : 0;
-    if (!s.world[key(tx, ty)] || (sx === tx && sy === ty)) return null;
+    const known = (k) => s.world[k] || (s.seen && s.seen[k]);
+    if (!known(key(tx, ty)) || (sx === tx && sy === ty)) return null;
     const dist = { [key(sx, sy)]: 0 }, prev = { [key(sx, sy)]: null }, open = [[0, sx, sy]], doneSet = new Set();
     while (open.length) {
       let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
       const [dcur, x, y] = open.splice(bi, 1)[0], kc = key(x, y); if (doneSet.has(kc)) continue; doneSet.add(kc);
       if (x === tx && y === ty) { const out = []; let k = kc; while (prev[k]) { out.unshift(prev[k].d); k = prev[k].k; } out.mins = dcur; return out; }
       for (const [d, [dx, dy]] of Object.entries(DIRS)) {
-        const nx = x + dx, ny = y + dy, k = key(nx, ny); if (!s.world[k]) continue;
+        const nx = x + dx, ny = y + dy, k = key(nx, ny); if (!known(k) || (L.car && !roadish(nx, ny))) continue;
         const nd = dcur + stepMins(s, x, y, nx, ny); if (dist[k] === undefined || nd < dist[k]) { dist[k] = nd; prev[k] = { k: kc, d }; open.push([nd, nx, ny]); }
       }
     }
@@ -704,6 +803,7 @@ const Engine = (() => {
     const finish = (ok) => { s.log = s.log.concat(ev.map(([c, t]) => ({ c, t }))).slice(-80); return { s, ev, ok }; };
     const fail = (t) => { ev.push(['info', t]); return finish(false); };
     if (s.dead && cmd.t !== 'respawn') return fail('You are dead. That tends to limit your options.');
+    if (s.loc.car && !['move', 'travel', 'carout', 'use', 'drop'].includes(cmd.t)) return fail('Get out of the car first.');
     if (s.combat && !['attack', 'flee', 'use', 'sneak'].includes(cmd.t)) return fail('Not now. Something is trying to kill you.');
     const c = s.char, L = s.loc;
 
@@ -713,6 +813,7 @@ const Engine = (() => {
         if (L.hole) return fail('Leave the shelter first.');
         const w = weight(c.inv); if (w > CAP) return fail(`You are hauling ${w}/${CAP} kg. Drop something first.`);
         if (!DIRS[cmd.dir]) return fail('Which way?');
+        if (L.car) { drive(s, ev, rng, cmd.dir, true); break; }
         step(s, ev, rng, cmd.dir, true); break;
       }
       // Fast travel: walk the shortest route over ground you have already discovered.
@@ -723,10 +824,11 @@ const Engine = (() => {
         const path = pathTo(s, cmd.x, cmd.y); if (!path || !path.length) return fail('You can only travel over ground you have discovered.');
         if (L.k === 'cabin') { s.loc = { k: 'woods', x: 0, y: 0 }; tick(s, 2, ev, rng); if (s.dead) break; }
         const T = tileAt(cmd.x, cmd.y);
-        ev.push(['move', `You set off for ${tname(T)}${T.type === 'cabin' ? '' : ', ' + where(cmd.x, cmd.y).toLowerCase()}. ${path.length} ${path.length === 1 ? 'block' : 'blocks'}.`]);
+        ev.push(['move', `You ${L.car ? 'drive' : 'set off'} for ${tname(T)}${T.type === 'cabin' ? '' : ', ' + where(cmd.x, cmd.y).toLowerCase()}. ${path.length} ${path.length === 1 ? 'block' : 'blocks'}.`]);
         let done = 0;
         s.alerted = false;
-        for (const dir of path) { step(s, ev, rng, dir, false); if (s.dead || s.combat) break; done++; if (s.alerted && done < path.length) { ev.push(['alert', `You stop after ${done} of ${path.length} blocks to deal with it.`]); break; } }
+        if (L.car && s.car.fuel < 1) return fail('The tank is empty. Pour in a gas can first.');
+        for (const dir of path) { if (L.car) { if (!drive(s, ev, rng, dir, false)) break; } else step(s, ev, rng, dir, false); if (s.dead || s.combat) break; done++; if (s.alerted && done < path.length) { ev.push(['alert', `You stop after ${done} of ${path.length} blocks to deal with it.`]); break; } }
         if (s.dead) break;
         if (s.combat) ev.push(['bad', `Your trip is cut short after ${done} of ${path.length} blocks.`]);
         else if (done < path.length) { /* stopped by a warning */ }
@@ -767,6 +869,7 @@ const Engine = (() => {
         if (L.hole) return fail('Leave the shelter first.');
         const T = L.k === 'woods' ? tileAt(L.x, L.y) : null;
         if (!T || T.type !== (cmd.t === 'chop' ? 'pines' : 'lake')) return fail(cmd.t === 'chop' ? 'No trees worth chopping here. Find a pine forest.' : 'No water here. Find a lake.');
+        if (cmd.t === 'fish' && isWinter(dayOf(s.t))) return fail('The lake is frozen solid. Fish again after winter.');
         if (cmd.t === 'chop' && !has(c.inv, 'fireaxe') && !(has(c.inv, 'hatchet') && hatchetDur(c) > 0)) return fail(has(c.inv, 'hatchet') ? 'Your hatchet is broken. Repair it in the cabin (1 plank, 1 nails).' : 'You need a hatchet or an axe to chop.');
         tire(s, cmd.t === 'chop' ? 5 : 3); gain(s, ev, 'survival', 2); tick(s, cmd.t === 'chop' ? 30 : 60, ev, rng); if (s.dead || s.combat) break;
         if (cmd.t === 'chop') { if (!has(c.inv, 'fireaxe')) wear(c, ev, 4); add(c.inv, 'log'); s.stats.chopped = (s.stats.chopped || 0) + 1; ev.push(['good', `Thwack, thwack, timber. +1 log (${count(c.inv, 'log')} in your bag, 2 kg each).`]); }
@@ -880,6 +983,32 @@ const Engine = (() => {
         tire(s, 6); gain(s, ev, 'carpentry', 4); tick(s, 60, ev, rng);
         ev.push(['good', `You turn ${tname(tileAt(L.x, L.y))} into an outpost: a proper bolt on the door, a stash in the corner. Barricade ${w.sh.hp}/150. You can hole up here any time now.`]); break;
       }
+      case 'fixcar': {
+        if (L.k !== 'woods' || L.hole || L.car) return fail('Find the car first.');
+        if (s.car) return fail('One car is enough. Yours is ' + (s.car.x || s.car.y ? where(s.car.x, s.car.y).toLowerCase() : 'at the cabin') + '.');
+        if (!runner(L.x, L.y)) return fail('This one is not going anywhere ever again.');
+        if (!has(c.inv, 'carpart') || count(c.inv, 'scrap') < 3) return fail('You need a car battery & plugs and 3 scrap metal in your bag.');
+        remove(c.inv, 'carpart'); remove(c.inv, 'scrap', 3); tire(s, 8); tick(s, 60, ev, rng); if (s.dead || s.combat) break;
+        s.car = { x: L.x, y: L.y, fuel: 0 };
+        ev.push(['good', 'You swap the battery, clean the plugs, kick the tyre for luck. It turns over. It runs! Now it just needs fuel: pour in a gas can.']); break;
+      }
+      case 'fuel': {
+        if (!s.car || L.k !== 'woods' || L.x !== s.car.x || L.y !== s.car.y) return fail('Go to your car first.');
+        if (!has(c.inv, 'gascan')) return fail('You need a gas can.');
+        if (s.car.fuel >= TANK) return fail('The tank is full.');
+        remove(c.inv, 'gascan'); s.car.fuel = Math.min(TANK, s.car.fuel + 20); tick(s, 5, ev, rng);
+        ev.push(['good', `Glug glug glug. Fuel ${s.car.fuel}/${TANK}.`]); break;
+      }
+      case 'carin': {
+        if (!s.car || L.k !== 'woods' || L.hole || L.x !== s.car.x || L.y !== s.car.y) return fail('Your car is not here.');
+        if (s.car.fuel < 1) return fail('The tank is empty. Pour in a gas can first.');
+        L.car = true; ev.push(['move', `You get in and lock the doors. Fuel ${s.car.fuel}/${TANK}. Roads and dirt tracks only.`]); break;
+      }
+      case 'carout': {
+        if (!L.car) return fail('You are not in the car.');
+        L.car = false; tick(s, 1, ev, rng); ev.push(['move', 'You get out. The engine ticks as it cools. Something out there heard it.']);
+        if (!s.dead && !meetWalt(s, ev) && (L.x || L.y)) encounter(s, ev, rng, 0.1); break;
+      }
       case 'buildcabin': {
         if (L.k !== 'woods' || L.hole) return fail('Stand on the spot first.');
         const w = s.world[key(L.x, L.y)];
@@ -922,7 +1051,7 @@ const Engine = (() => {
       }
       case 'outside': {
         if (L.k !== 'cabin') return fail('You are already outside.');
-        s.loc = { k: 'woods', x: 0, y: 0 }; tick(s, 2, ev, rng);
+        s.loc = { k: 'woods', x: 0, y: 0 }; peek(s, 0, 0); tick(s, 2, ev, rng);
         ev.push(['move', isNight(s.t) ? 'You open the door into the dark. Every tree has a shape behind it.' : 'You step out onto the porch. The wind chime tinkles. Nothing else moves. Yet.']); break;
       }
       case 'inside': {
@@ -989,9 +1118,14 @@ const Engine = (() => {
         remove(src, cmd.id); const parts = [];
         if (it.food) { const base = Array.isArray(it.food) ? rint(rng, it.food[0], it.food[1]) : it.food; const f = Math.round(base * (1 + 0.04 * b(s, 'cooking'))); c.food = Math.min(100, c.food + f); parts.push(`+${f} food`); gain(s, ev, 'cooking', it.sick ? 3 : 1); }
         if (it.hp) { c.hp = Math.min(100, c.hp + it.hp); parts.push(`+${it.hp} health`); }
+        // treatment: a bandage closes a cut (or straps a sprain), painkillers fight infection and fever, a first aid kit does it all
+        { const i = c.inj || {};
+          if (cmd.id === 'bandage') { if (i.cut && !i.cut.inf) { delete i.cut; parts.push('cut bandaged'); } else if (i.sprain) { i.sprain = Math.min(i.sprain, 4 * 60); parts.push('ankle strapped'); } }
+          if (cmd.id === 'pills') { if (i.cut && i.cut.inf) { delete i.cut; parts.push('infection cleared'); } if (i.fever) { delete i.fever; parts.push('fever down'); } }
+          if (cmd.id === 'medkit') { if (i.cut || i.fever || i.sprain) parts.push('all patched up'); delete i.cut; delete i.fever; delete i.sprain; } }
         if (it.en) { c.en = Math.min(100, c.en + it.en); parts.push(`+${it.en} energy`); }
         ev.push(['good', `${it.n}. ${it.d} (${parts.join(', ')})`]);
-        if (it.sick && rng() < it.sick * (1 - 0.9 * fade(b(s, 'cooking'), 0.9))) { const d = rint(rng, 4, 10); c.hp -= d; ev.push(['bad', `Your stomach files a formal complaint. -${d} health.`]); if (c.hp <= 0) { die(s, ev, 'Died of something they ate', rng); break; } }
+        if (it.sick && rng() < it.sick * (1 - 0.9 * fade(b(s, 'cooking'), 0.9))) { const d = rint(rng, 4, 10); c.hp -= d; ev.push(['bad', `Your stomach files a formal complaint. -${d} health.`]); if (c.hp <= 0) { die(s, ev, 'Died of something they ate', rng); break; } if (rng() < 0.4) hurt(s, ev, 'fever'); }
         if (s.combat) enemyTurn(s, ev, rng); else tick(s, 5, ev, rng);
         break;
       }
@@ -1033,8 +1167,9 @@ const Engine = (() => {
         tire(s, 1); gain(s, ev, 'combat', 1);
         s.combat.hp -= d; ev.push(['info', `${ambush ? 'Ambush! ' : ''}${crit ? 'A perfect hit! ' : ''}You hit the ${E.n.toLowerCase()} with ${W === FISTS ? 'your fists' : /'s /.test(W.n) ? W.n : 'your ' + W.n.toLowerCase()} for ${d}.`]);
         if (s.combat.hp <= 0) {
-          const reward = s.combat.reward; c.kills++; if (E.z) s.stats.zkills = (s.stats.zkills || 0) + 1; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
+          const reward = s.combat.reward, wasWalt = s.combat.walt; c.kills++; if (E.z) s.stats.zkills = (s.stats.zkills || 0) + 1; s.combat = null; gain(s, ev, 'combat', 2 * E.t); ev.push(['good', `The ${E.n.toLowerCase()} goes down and stays down.`]);
           // it was guarding a room: search it now, with bonus loot
+          if (wasWalt) { s.waltDone = true; add(c.inv, 'shotgun'); ev.push(['good', 'You close his eyes. In his coat: his shotgun, and one last note: "Tuesday. Tell the kid the whiskey was for emergencies." You take the shotgun. Walt would want you to.']); }
           if (reward && s.world[reward.k]) { const [rx, ry] = reward.k.split(',').map(Number); const room = tileAt(rx, ry).rooms.find((r) => r.i === reward.i); const w = s.world[reward.k]; w.r = w.r || {}; if (room && !w.r[room.i]) { w.r[room.i] = 1; w.u++; gain(s, ev, 'scavenging', 3); lootRoom(s, ev, rng, room, Math.abs(rx) + Math.abs(ry), 2); } }
           if (rng() < 0.5) { const id = wpick(rng, DROPS); add(c.inv, id); ev.push(['good', `It was carrying: ${ITEMS[id].n}.`]); }
           tick(s, 5, ev, rng); break;
@@ -1055,7 +1190,7 @@ const Engine = (() => {
           s.combat = null; gain(s, ev, 'survival', 2); let msg = 'You run until your lungs burn. You get away.';
           if (c.inv.length && rng() < 0.5) { const it = pick(rng, c.inv); remove(c.inv, it.id); unequipIfGone(c); msg += ` Somewhere back there you dropped your ${ITEMS[it.id].n.toLowerCase()}.`; }
           ev.push(['move', msg]); tick(s, 10, ev, rng);
-        } else { ev.push(['bad', 'You trip over a root. It is on you.']); enemyTurn(s, ev, rng); }
+        } else { ev.push(['bad', 'You trip over a root. It is on you.']); if (rng() < 0.25) hurt(s, ev, 'sprain'); enemyTurn(s, ev, rng); }
         break;
       }
       case 'respawn': {
@@ -1109,6 +1244,8 @@ const Engine = (() => {
     if (L.k === 'woods') {
       { const T = tileAt(L.x, L.y), h = hourOf(s.t); const w0 = s.world[key(L.x, L.y)]; if (w0 && w0.cabin) a('Go into your cabin', { t: 'holeup' }, 'main', 'here'); else if (w0 && w0.post) a('Go into your outpost', { t: 'holeup' }, 'main', 'here'); else if (SHELTERS.includes(T.type) && (h >= 18 || h < 6)) a('Hole up here for the night', { t: 'holeup' }, 'main', 'here'); }
       for (const d of ['n', 'w', 'e', 's']) a({ n: 'North', w: 'West', e: 'East', s: 'South' }[d], { t: 'move', dir: d }, 'dir');
+      if (L.car) { a('Get out of the car', { t: 'carout' }, 'main', 'here'); return A; }
+      if (s.car && s.car.x === L.x && s.car.y === L.y) { a(`Drive · fuel ${s.car.fuel}/${TANK}`, { t: 'carin' }, s.car.fuel ? 'main' : 'muted', 'here'); if (s.car.fuel < TANK) a('Pour in a gas can (+20 blocks)', { t: 'fuel' }, has(s.char.inv, 'gascan') ? '' : 'muted', 'here'); }
       if (!L.x && !L.y) a('Go inside', { t: 'inside' }, 'main');
       else {
         const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)];
@@ -1121,6 +1258,7 @@ const Engine = (() => {
           a(lab, { t: 'room', i: room.i }, done ? 'muted' : !k && room.ev === 'noise' ? 'risky' : '', 'rooms');
         }
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
+        if (!s.car && runner(L.x, L.y)) a('Fix this car · car battery & plugs, 3 scrap · 1h', { t: 'fixcar' }, has(s.char.inv, 'carpart') && count(s.char.inv, 'scrap') >= 3 ? '' : 'muted', 'here');
         if (w.site || (!w.cabin && cabinSpot(s, L.x, L.y) && nCabins(s) < CABINS)) { const st = CABIN_STEPS[w.site || 0]; a(`Build a cabin · step ${(w.site || 0) + 1}/3: ${st.n} · ${costText(st.cost)} · 2h`, { t: 'buildcabin' }, sitePay(s, w, st.cost, true) ? '' : 'muted', 'here'); }
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');
@@ -1167,5 +1305,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.9.4', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.0.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

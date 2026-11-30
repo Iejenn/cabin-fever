@@ -20,6 +20,12 @@ Scavenge the woods by day, barricade the door and windows before dark, claim the
 - **Sneaking.** Enemies that haven't seen you can be snuck past or ambushed.
 - **Survival.** Food, energy and health, with warnings before anything gets dangerous. Shelters (motels, barns, caves…) let you spend a night away from home.
 - **Skills that grow by doing.** Combat, sneaking, scavenging, carpentry, survival and cooking, with no level cap. Tiredness weakens all of them until you sleep.
+- **Villages and homesteads.** Villages and small towns sit on road crossings, dirt tracks lead to farms. Houses have many rooms; big ones take several searches. Search everything does a whole place in one tap. Loot gets better further from the cabin.
+- **Bases.** Night attacks hit wherever you sleep. Turn a shelter into an outpost (quick, temporary), or build your own cabin 6+ blocks out as a fixed base. Survivor and Scavenger choose where to wake up after dying.
+- **The car.** Fix an abandoned car (car battery & plugs, scrap), fuel it with gas cans, and drive roads and dirt tracks with no energy and hardly any time.
+- **Winter.** The last week of every 4 weeks: snow, frozen lakes, no harvest, and a log for the fire every night.
+- **Injuries.** Sprains, cuts that get infected, fevers. Bandages, painkillers and first aid kits treat them.
+- **Walt's trail.** Nine notebook pages, further and further out, lead to where Walt went.
 - **Up to 3 characters,** each with its own mode, woods and cabin.
 - **Three modes.** Scavenger (keep everything when you die), Survivor (your bag stays where you fell, and you lose 10% of your skill XP), Hardcore (one life).
 
@@ -31,6 +37,7 @@ src/shell.html        the page: layout, styles, rendering, input
 build.mjs             inlines the engine into the page -> index.html
 tests/engine.test.mjs random play, determinism and balance checks
 index.html            the built, playable game (single file)
+manifest.webmanifest, sw.js, icon-*.png   install as an app, offline support
 ```
 
 Build and test (Node 18+, no dependencies):

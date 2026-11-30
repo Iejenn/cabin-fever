@@ -155,3 +155,32 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   assert.ok(!E.resolve(s, { t: 'respawn', at: '3,3' }).ok, 'no waking up at random squares');
   console.log('choose where to wake up: ok');
 }
+
+// 9) v1.0: squares around you, the car, winter, injuries, Walt's trail
+{
+  const fresh = () => { const s = E.newGame('survivor', 'v1'); s.char.en = 100; s.char.food = 100; return s; };
+  // the four squares around you show up when you step outside
+  let r = E.resolve(fresh(), { t: 'outside' }); assert.equal(Object.keys(r.s.seen).length, 4, 'four squares seen from the porch');
+  // the car: fix, fuel, drive on roads only, no energy
+  let cx, cy; outer: for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) if (E.runner(x, y)) { cx = x; cy = y; break outer; }
+  let s = fresh(); s.loc = { k: 'woods', x: cx, y: cy }; s.world[cx + ',' + cy] = { by: 'you', day: 1, u: 0 }; s.char.inv.push({ id: 'carpart', n: 1 }, { id: 'scrap', n: 3 }, { id: 'gascan', n: 1 });
+  r = E.resolve(s, { t: 'fixcar' }); assert.ok(r.ok && r.s.car, 'car fixed'); r.s.combat = null;
+  r = E.resolve(r.s, { t: 'fuel' }); assert.equal(r.s.car.fuel, 20);
+  r = E.resolve(r.s, { t: 'carin' }); assert.ok(r.s.loc.car);
+  const dir = Object.entries({ n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] }).find(([, [dx, dy]]) => E.tileAt(cx + dx, cy + dy).road)[0];
+  const en0 = r.s.char.en, t0 = r.s.t; r = E.resolve(r.s, { t: 'move', dir }); assert.ok(r.ok, 'drive');
+  assert.equal(r.s.car.fuel, 19); assert.ok(r.s.char.en >= en0 - 1 && r.s.t - t0 <= 6, 'driving costs no energy and little time');
+  assert.ok(!E.resolve(r.s, { t: 'search' }).ok, 'no searching from the car');
+  // winter: frozen lakes, firewood at night
+  s = fresh(); s.t = 22 * 1440 + 19 * 60 + 30 - 1440; assert.ok(E.isWinter(E.dayOf(s.t)));
+  s.stash.push({ id: 'log', n: 1 }); r = E.resolve(s, { t: 'sleep' }); assert.equal(r.s.stash.filter((i) => i.id === 'log').length, 0, 'a log burned for the night');
+  // injuries: a bandage closes a cut, painkillers clear a fever
+  s = fresh(); s.char.inj = { cut: { t: 0 }, fever: 600 }; s.char.inv.push({ id: 'bandage', n: 1 }, { id: 'pills', n: 1 });
+  r = E.resolve(s, { t: 'use', id: 'bandage' }); assert.ok(!r.s.char.inj.cut); r = E.resolve(r.s, { t: 'use', id: 'pills' }); assert.ok(!r.s.char.inj.fever);
+  s = fresh(); s.char.inj = { cut: { t: 12 * 60 - 30 } }; r = E.resolve(s, { t: 'sleep', nap: true }); assert.ok(r.s.char.inj.cut.inf, 'untreated cut gets infected');
+  // Walt: with all pages he waits at his ranger station
+  const [wx, wy] = E.waltSpot(); assert.equal(E.tileAt(wx, wy).type, 'ranger');
+  s = fresh(); s.walt = E.WALT.length; s.loc = { k: 'woods', x: wx, y: wy - 1 }; s.world[wx + ',' + (wy - 1)] = { by: 'you', day: 1, u: 0 };
+  r = E.resolve(s, { t: 'move', dir: 'n' }); assert.ok(r.s.combat && r.s.combat.e === 'walt', 'meet Walt');
+  console.log(`seen squares, car, winter, injuries, Walt (ranger station ${E.where(wx, wy)}): ok`);
+}
