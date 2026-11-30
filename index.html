@@ -30,6 +30,7 @@ h1{font:400 clamp(22px,4vw,30px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 .hud{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex:1}
 .clock{font-weight:600;font-size:15px;white-space:nowrap}
 .clock.warn{color:var(--warn)}
+.clock .wx svg{width:17px;height:17px;vertical-align:-3px;margin-left:6px}
 .meters{display:flex;gap:8px}
 .m{display:flex;align-items:center;gap:3px}
 .m svg{width:15px;height:15px;flex:none}
@@ -116,6 +117,8 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 .log p.move{color:var(--mute)}
 .log p.good{border-color:var(--sup)}
 .log p.bad{border-color:var(--accent)}
+.log p.tip{border-color:var(--sup);background:light-dark(#dfe6ec,#24303b);padding:4px 10px;border-radius:0 6px 6px 0}
+.log p.tip::before{content:'Tip: ';font-weight:600}
 .log p.alert{border-color:#e0a030;background:light-dark(#f6e7c8,#3a2f1c);padding:4px 10px;border-radius:0 6px 6px 0}
 .log p.death{border-color:var(--accent);color:var(--accent);font-weight:600}
 .log p.cur.new{animation:in .35s ease-out}
@@ -187,6 +190,12 @@ details .acts{margin-top:4px}
 /* your land is drawn as one area: inner edges merge, outer edges carry the fence colour */
 .map .base{border-radius:0;background-clip:border-box}
 .map .land{color:light-dark(#3d2c1e,#f1e3c0);font-weight:700}
+.mapbar{display:flex;flex-wrap:nowrap;gap:5px;margin-bottom:10px;align-items:center}
+.mapbar .btn{flex:1 1 0;min-width:0;padding:4px 2px;text-align:center;font-weight:700}
+@media(min-width:1000px){.mapbar .btn{flex:0 0 auto;min-width:44px;padding:4px 10px}}
+.mapbar .btn:disabled{opacity:.4;cursor:default}
+.mapbar .gap{flex:1}
+.map .goal{box-shadow:inset 0 0 0 3px #d63c23;border-radius:50%;color:#d63c23}
 .map .me{outline:3px solid var(--accent);outline-offset:-3px;color:var(--ink);font-weight:700}
 .map button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .tileinfo{margin:10px 0 0;font-size:15px}
@@ -217,6 +226,8 @@ details .acts{margin-top:4px}
 .m.pulse{animation:pulse 1s ease-in-out 3}
 @keyframes pulse{50%{transform:scale(1.25)}}
 .dead p b{font-weight:600}
+#savep textarea{width:100%;font:14px/1.4 'IBM Plex Mono',monospace;margin:10px 0;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+#savep .acts{margin-top:8px}
 .fallen{margin:0;padding:0;list-style:none;font-size:14px}
 .fallen li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
 .fallen li:first-child{border-top:0}
@@ -239,6 +250,7 @@ details .acts{margin-top:4px}
 /* toast + sheet */
 .toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;display:grid;gap:8px;width:min(92vw,520px);pointer-events:none}
 .toast{background:#e9e4d8;color:#1c1e1d;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:600;text-align:center;animation:in .25s ease-out}
+.toast.tip{background:#dfe8ef;border-left:6px solid #3d4c5a;font-weight:500}
 .toast.alert{background:#f3d27a;border-left:6px solid #c4351f}
 .sheetbg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:grid;align-items:end;justify-items:center}
 .sheet{background:var(--panel);color:var(--ink);width:min(100%,520px);border-radius:14px 14px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.4)}
@@ -250,6 +262,7 @@ details .acts{margin-top:4px}
 #fight .acts{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:14px}
 #fight .btn{text-align:center;min-height:52px}
 .sheet p{margin:8px 0 16px}
+#news{max-height:55vh;overflow-y:auto}
 .sheet .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:600px){.sheetbg{align-items:center}.sheet{border-radius:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -272,7 +285,9 @@ footer p{margin:0;max-width:70ch}
   <div class="tab" data-tab="you">
     <section class="panel" id="status"></section>
     <section class="panel"><details class="howto"><summary>How to play</summary><div id="howto"></div></details></section>
-    <section class="panel" id="fallenp" hidden><h3>The Fallen · hardcore</h3><ol class="fallen" id="fallen"></ol></section>
+    <section class="panel" id="goalp"></section>
+    <section class="panel" id="fallenp" hidden><h3>Hall of fame</h3><ol class="fallen" id="fallen"></ol></section>
+    <section class="panel" id="savep"></section>
   </div>
   <div class="tab" data-tab="bag"><section class="panel" id="bagp"></section></div>
   </div>
@@ -280,7 +295,7 @@ footer p{margin:0;max-width:70ch}
   <section class="panel tut" id="tut" hidden></section>
   <!-- Map: everything about where you are right now -->
   <div class="tab" data-tab="map">
-    <section class="panel" id="mapp"><div class="map" id="map"></div><p class="tileinfo" id="tileinfo"></p>
+    <section class="panel" id="mapp"><div class="mapbar" id="mapbar"></div><div class="map" id="map"></div><p class="tileinfo" id="tileinfo"></p>
     <details class="legend"><summary>Map key and help</summary><p class="note">Tap a square to inspect it or travel there over discovered ground. Tap a square next to you to walk there. Roads are twice as fast. North is up.</p><dl id="legend"></dl></details></section>
     <section class="panel scene" id="scene" aria-live="polite"></section>
     <section class="panel log" id="log" aria-label="What happened"></section>
@@ -291,10 +306,11 @@ footer p{margin:0;max-width:70ch}
   </div>
 </main>
 <footer>
-  <p>Test build. Saves in this browser. Everyone will share the same woods (Season 1), so later the map can say who discovered each spot first, and highscores get checked on the server.</p>
+  <p><b id="ver"></b> · <a href="#" id="newsbtn">What's new</a><br>Test build. Saves in this browser. Everyone will share the same woods (Season 1), so later the map can say who discovered each spot first, and highscores get checked on the server.</p>
   <span><button class="btn" id="tutshow">Show tutorial</button> <button class="btn" id="reset">New run</button></span>
 </footer>
 <div class="dock" id="dock"><div class="in" id="dockin"></div></div>
+<div class="sheetbg" id="newsbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newst"><h2 id="newst">What's new</h2><div id="news"></div><div class="acts"><button class="btn main" id="newsok">Close</button></div></div></div>
 <div class="sheetbg fightbg" id="fightbg" hidden><div class="sheet" id="fight" role="dialog" aria-modal="true" aria-label="Fight"></div></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <div class="sheetbg" id="sheetbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheett"><h2 id="sheett"></h2><p id="sheetp"></p><div class="acts"><button class="btn" id="sheetno">Cancel</button><button class="btn danger" id="sheetyes">Do it anyway</button></div></div></div>
@@ -345,6 +361,7 @@ const Engine = (() => {
     fireaxe: { n: 'Fire axe', w: 4, k: 'weapon', dmg: [9, 15] },
     log: { n: 'Log', w: 2, k: 'mat', d: 'Saw it into 2 planks on the sawbench at the cabin.' },
     plank: { n: 'Plank', w: 1, k: 'mat', d: 'Barricades, fences, everything.' },
+    radio: { n: 'Radio part', w: 1, k: 'mat', d: 'A circuit board, a coil, a dial. The old radio mast needs 3 of them.' },
     stone: { n: 'Stone', w: 2, k: 'mat', d: 'For stone walls. Break it at a quarry.' },
     nails: { n: 'Nails', w: 1, k: 'mat', d: 'A rusty handful.' },
     scrap: { n: 'Scrap metal', w: 1, k: 'mat', d: 'For the workbench and the lookout.' },
@@ -378,7 +395,7 @@ const Engine = (() => {
   const fade = (bb, r) => 1 - Math.pow(r, bb);
   const cap = (v, hi) => Math.min(hi, v);
   // chance to sneak past an enemy that has not seen you; Sneaking skill helps, darkness hides you a bit less well from them
-  const sneakChance = (s) => cap((0.5 + 0.4 * fade(b(s, 'stealth'), 0.94)) * (isNight(s.t) ? 0.9 : 1), 0.92);
+  const sneakChance = (s) => cap((0.5 + 0.4 * fade(b(s, 'stealth'), 0.94)) * (isNight(s.t) ? 0.9 : 1) + (wx(s) === 'fog' ? 0.15 : 0), 0.95);
   const tire = (s, n) => { s.char.en = Math.max(0, s.char.en - n); };
   const STOVE = {
     grilled: { n: 'Grill fish', cost: { fish: 1, plank: 1 }, gives: 'grilled' },
@@ -410,6 +427,7 @@ const Engine = (() => {
     marsh: { n: 'Marsh', g: ',', w: 0, s: 1, danger: 0.1, loot: [['berries', 2], ['fish', 2], ['scrap', 1]], d: ['Reeds and sucking mud. Every step sounds like a kiss you did not ask for.', 'Mist on black water. Bubbles rise from below. Do not think about why.'] },
     cave: { n: 'Cave', g: 'n', w: 0, s: 2, danger: 0.15, loot: [['scrap', 2], ['jerky', 1], ['whiskey', 1], ['nails', 1], ['stone', 2]], d: ['A dry cave with an old campfire and a sleeping bag. One way in, one way out.', 'Bat droppings, cold air, and scratch marks on the wall counting days. 41.'] },
     sawmill: { n: 'Sawmill', g: 'W', w: 0, s: 3, danger: 0.1, loot: [['plank', 5], ['nails', 4], ['log', 2], ['scrap', 2]], d: ['A huge blade, rusting mid-cut. Sawdust drifts like snow.', 'Logs stacked as high as a house, and a foreman\'s office with the door ajar.'] },
+    mast: { n: 'Old radio mast', g: 'A', w: 0, s: 2, danger: 0.15, loot: [['scrap', 2]], d: ['A rusted mast with a dead red light at the top. A sign: EMERGENCY BAND · RANGER SERVICE. If it worked, somebody might answer.'] },
     tower: { n: 'Cell tower', g: 'T', w: 2, s: 1, loot: [['scrap', 3], ['nails', 3]], d: ['Full bars, finally. Nobody left to call.', 'A tower disguised as a pine tree. It fools nobody, living or dead.'] },
   };
   
@@ -439,6 +457,7 @@ const Engine = (() => {
     barn: [['Hay loft', [['seeds', 1], ['plank', 2]]], ['Stalls', [['nails', 2], ['scrap', 1]]], ['Workshop corner', [['nails', 3], ['shovel', 1]]]],
     marsh: [['Reed beds', [['berries', 2], ['fish', 1]]]],
     cave: [['Entrance', [['stone', 2], ['scrap', 1]]], ['Old camp', [['jerky', 1], ['whiskey', 1], ['nails', 1]]]],
+    mast: [['Equipment shed', [['scrap', 2], ['nails', 2]]], ['Generator hut', [['scrap', 2], ['radio', 1]]]],
     sawmill: [['Log yard', [['log', 3], ['plank', 2]]], ['Saw hall', [['plank', 3], ['nails', 2]]], ["Foreman's office", [['nails', 3], ['scrap', 1]]]],
   };
   const HAS_DOORS = ['logging', 'ranger', 'gas', 'farm', 'quarry', 'summer', 'diner', 'motel', 'hardware', 'trailer', 'barn', 'sawmill', 'chapel'];
@@ -479,7 +498,7 @@ const Engine = (() => {
     shutters: { n: 'Window shutters', cost: { plank: 6, nails: 4, scrap: 4 }, d: 'Heavy shutters. Both windows can now take up to 130.' },
   };
   // Places you can hole up for the night when you are too far from home
-  const SHELTERS = ['ranger', 'chapel', 'farm', 'stand', 'summer', 'gas', 'diner', 'motel', 'barn', 'cave', 'trailer'];
+  const SHELTERS = ['ranger', 'chapel', 'farm', 'stand', 'summer', 'gas', 'diner', 'motel', 'barn', 'cave', 'trailer', 'mast'];
   // ----- Your land: squares next to your base can be claimed once searched out,
   // demolished for materials, turned into a farm or orchard, and fenced in.
   const LAND = {
@@ -520,7 +539,10 @@ const Engine = (() => {
   // so a skilled player can hold out indefinitely if they keep ranging further for materials.
   const threat = (day) => 1.2 * Math.min(day, 14) + 0.35 * Math.max(0, day - 14);
   const isBlood = (day) => day % 7 === 0;
-  const blockMins = (s) => (s.char.bike ? 10 : 20);
+  const WEATHER = { clear: { n: 'Clear' }, rain: { n: 'Rain', d: 'Fewer of them out, slower going, the fish are biting.' }, fog: { n: 'Fog', d: 'Easier to sneak, fewer encounters, hard to see far.' } };
+  const weatherOf = (s, day) => { if (day <= 1) return 'clear'; const v = srng(s.rs, 'wx', day)(); return v < 0.55 ? 'clear' : v < 0.8 ? 'rain' : 'fog'; };
+  const wx = (s) => weatherOf(s, dayOf(s.t));
+  const blockMins = (s) => (s.char.bike ? 10 : 20) * (wx(s) === 'rain' ? 1.25 : 1);
   // Roads (and the cabin porch) are quick going: road-to-road steps take half the time and energy, stacking with the bike
   const roadish = (x, y) => (!x && !y) || tileAt(x, y).road;
   const stepMins = (s, fx, fy, tx, ty) => blockMins(s) / (roadish(fx, fy) && roadish(tx, ty) ? 2 : 1);
@@ -560,7 +582,15 @@ const Engine = (() => {
     road: [['road', 30], ['gas', 1.5], ['car', 3], ['bus', 1], ['diner', 1.2], ['motel', 1], ['hardware', 1], ['trailer', 1]],
   };
   const NAMES = { lake: 'Lake shore' };
+  // The season's end goal: an old radio mast far from the cabin (same spot for every player)
+  const MAST = (() => {
+    const r = srng(WORLD_SEED, 'mast'); const dirs = [[1, 1, 'north-east'], [1, -1, 'south-east'], [-1, 1, 'north-west'], [-1, -1, 'south-west']];
+    const [dx, dy, name] = pick(r, dirs); let x = dx * 12, y = dy * 12; while (isRoad(x, y)) x += dx;
+    return { x, y, dir: name };
+  })();
+  const isMast = (x, y) => x === MAST.x && y === MAST.y;
   function tileAt(x, y) {
+    if (isMast(x, y)) { const T = TILES.mast; return { type: 'mast', n: T.n, g: T.g, d: T.d[0], s: ROOMS.mast.length, rooms: ROOMS.mast.map(([n, loot], i) => ({ i, n, loot, ev: '' })), danger: T.danger, road: false, biome: 'hills' }; }
     if (!x && !y) return { type: 'cabin', n: "Walt's cabin", g: '⌂', d: 'Your porch. A rocking chair, a wind chime, and a lot of trees looking back at you.', s: 0, rooms: [], danger: 0, biome: 'forest' };
     const r = srng(WORLD_SEED, 'tile', x, y); const road = isRoad(x, y); const bi = road ? 'road' : biome(x, y);
     // the cabin's own track is a quiet dirt road
@@ -584,7 +614,7 @@ const Engine = (() => {
 
   function newGame(mode = 'survivor', runSeed = Math.random().toString(36).slice(2, 10)) {
     const s = {
-      v: 3, mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
+      v: 3, mig: 1, mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
       def: { door: { n: 'Door', hp: 45, max: 100 }, front: { n: 'Front window', hp: 25, max: 80 }, back: { n: 'Back window', hp: 25, max: 80 } },
       up: {}, stash: [{ id: 'beans', n: 2 }, { id: 'plank', n: 4 }, { id: 'nails', n: 4 }, { id: 'bandage', n: 1 }, { id: 'whiskey', n: 1 }],
       world: {}, loc: { k: 'cabin' }, combat: null, dead: null, deaths: 0, night: null, log: [],
@@ -595,6 +625,7 @@ const Engine = (() => {
       { c: 'info', t: 'You wake up on Uncle Walt\'s couch. Walt is not here. There is a note: "Gone to town for supplies. Back Tuesday. Don\'t touch the whiskey." That was three Tuesdays ago.' },
       { c: 'info', t: 'The door has an old latch. The windows have curtains. That is the entire security system.' },
       { c: 'bad', t: 'They come at night. You have until 20:00 to make this place hold.' },
+      { c: 'info', t: `Walt's map is pinned to the wall. Circled in red, far to the ${MAST.dir}: an old ranger radio mast. If it could be made to work, someone might come.` },
     ];
     return s;
   }
@@ -647,6 +678,8 @@ const Engine = (() => {
     ['hp', 40, 'You are hurt (health 40). Use a bandage or rest at the cabin.'],
     ['hp', 20, 'You are badly hurt (health 20). One bad fight could kill you. Heal or go home.'],
   ];
+  // one-time tips for new players, shown once per run
+  function tip(s, ev, id, text) { s.tips = s.tips || {}; if (s.tips[id]) return; s.tips[id] = true; ev.push(['tip', text]); }
   function needs(s, ev) {
     const c = s.char; s.warned = s.warned || {};
     for (const [k, lim, msg] of NEEDS) {
@@ -681,6 +714,17 @@ const Engine = (() => {
   }
 
   function dawn(s, ev) {
+    const w = wx(s);
+    if (w !== 'clear') { ev.push(['info', `Weather today: ${WEATHER[w].n.toLowerCase()}. ${WEATHER[w].d}`]); tip(s, ev, 'wx', 'Weather changes every day. Rain: fewer encounters, slower walking, better fishing. Fog: easier sneaking, fewer encounters.'); }
+    // the rescue helicopter comes at dawn, three days after your call
+    const g = s.goal;
+    if (g && g.callDay && dayOf(s.t) >= g.callDay + 3 && !s.dead) {
+      if (s.loc.k === 'woods' && isMast(s.loc.x, s.loc.y)) {
+        s.dead = { cause: 'Rescued by helicopter', final: true, won: true, score: score(s) + 2000, days: dayOf(s.t) };
+        ev.push(['good', 'Rotor blades in the fog. A helicopter drops a rope ladder at the radio mast. You climb. You are going home.']); return;
+      }
+      g.callDay = null; ev.push(['bad', 'At dawn a helicopter circled the radio mast, found nobody, and left. You can call again from the mast.']);
+    }
     const n = s.night;
     if (n) {
       const parts = Object.entries(s.def).filter(([k]) => n.snap[k] !== undefined).map(([k, d]) => `${d.n.toLowerCase()} ${n.snap[k]}→${d.hp}`);
@@ -722,7 +766,7 @@ const Engine = (() => {
     if (safeHere(s)) return; // inside your own standing fence
     const d = Math.abs(x) + Math.abs(y); const T = tileAt(x, y); const night = isNight(s.t);
     // roughly half the old rate; within 2 blocks of home it is rarer still
-    let p = (0.03 + Math.min(0.12, d * 0.012) + T.danger * 0.5 + extra) * (1 - 0.6 * fade(b(s, 'survival'), 0.95)); if (d <= 2) p *= 0.5; if (night) p *= 1.6;
+    let p = (0.03 + Math.min(0.12, d * 0.012) + T.danger * 0.5 + extra) * (1 - 0.6 * fade(b(s, 'survival'), 0.95)); if (d <= 2) p *= 0.5; if (night) p *= 1.6; p *= wx(s) === 'rain' ? 0.6 : wx(s) === 'fog' ? 0.8 : 1;
     if (rng() >= p) return;
     spawnEnemy(s, ev, rng, 1 + Math.floor(d / 3) + (night ? 1 : 0), false, '', false);
   }
@@ -732,12 +776,15 @@ const Engine = (() => {
     // enemies toughen up as the days go by, so a maxed-out fighter still has to respect night 30
     const id = pick(rng, pool); const dd = dayOf(s.t - 360); const m = (1 + 0.04 * Math.min(dd - 1, 14) + 0.01 * Math.max(0, dd - 15)) * (isBlood(dd) && isNight(s.t) ? 1.25 : 1); const hp = Math.round(ENEMIES[id].hp * m); s.combat = { e: id, hp, max: hp, m, aware };
     ev.push(['bad', `${prefix}${ENEMIES[id].n}! ${ENEMIES[id].d}${aware ? '' : ' It has not seen you yet.'}`]);
+    if (!aware) tip(s, ev, 'sneak', 'This one has not seen you. Sneak past to avoid the fight, or ambush it for a 1.5× first hit. Sneaking gets better with practice.');
   }
   function lootRoom(s, ev, rng, room, d, bonus) {
     const c = s.char, sb = b(s, 'scavenging');
     if (!bonus && rng() < 0.15 * (1 - fade(sb, 0.9))) { ev.push(['info', `The ${room.n.toLowerCase()} has been picked over. Nothing useful left.`]); return; }
     const got = []; const n = 1 + bonus + (rng() < cap(0.3 + Math.min(0.35, d * 0.04) + 0.4 * fade(sb, 0.94), 0.9) ? 1 : 0);
     for (let i = 0; i < n; i++) { const id = wpick(rng, room.loot); add(c.inv, id); got.push(id); }
+    // radio parts only turn up far from home (10+ blocks), mostly in buildings
+    if (d >= 10 && BUILT.includes(tileAt(s.loc.x, s.loc.y).type) && rng() < 0.12) { add(c.inv, 'radio'); got.push('radio'); tip(s, ev, 'radio', `A radio part! Three of them can repair the old radio mast to the ${MAST.dir}. Then call for rescue.`); }
     const counts = {}; for (const id of got) counts[id] = (counts[id] || 0) + 1;
     ev.push(['good', `${room.n}: you find ${Object.entries(counts).map(([id, k]) => (k > 1 ? k + '× ' : '') + ITEMS[id].n).join(', ')}.`]);
   }
@@ -763,6 +810,8 @@ const Engine = (() => {
     const T = tileAt(L.x, L.y);
     if (verbose) ev.push(['move', `You ${c.bike ? 'ride' : 'head'} ${D[2]}${onRoad ? ' along the road' : ''}. ${L.x || L.y ? `${T.n}, ${where(L.x, L.y).toLowerCase()}.` : 'Back at the cabin.'}`]);
     tick(s, mins, ev, rng); if (s.dead || s.combat) return;
+    if (T.rooms.length) tip(s, ev, 'rooms', 'Places have rooms or areas to search, each with its own loot (30 minutes each). Tap a square on the map to see what a place may hold.');
+    if (T.rooms.some((r) => r.ev === 'noise')) tip(s, ev, 'noise', 'A room marked "you hear something" has an enemy inside. Win the fight and you get extra loot. Skip it if you are hurt.');
     if (verbose) { const w = s.world[key(L.x, L.y)]; if (w.bike) ev.push(['good', 'Your bike is lying here where you fell.']); if (w.body) ev.push(['good', 'Your dropped bag is here.']); }
     encounter(s, ev, rng, 0);
   }
@@ -792,8 +841,19 @@ const Engine = (() => {
     return null;
   }
 
+  // Convert saves from before rooms existed: mark that many ordinary rooms as searched.
+  function migrate(s) {
+    if (!s || s.mig >= 1) return s;
+    for (const [k, w] of Object.entries(s.world || {})) {
+      if (w.r || !w.u) continue; const [x, y] = k.split(',').map(Number); const T = tileAt(x, y); w.r = {};
+      const order = T.rooms.filter((r) => r.ev !== 'noise').concat(T.rooms.filter((r) => r.ev === 'noise'));
+      let n = Math.min(w.u, T.rooms.length); for (const r of order) { if (!n) break; w.r[r.i] = true; n--; }
+      w.u = Object.keys(w.r).length;
+    }
+    s.mig = 1; return s;
+  }
   function resolve(state, cmd) {
-    const s = clone(state); const ev = []; const rng = srng(s.rs, s.rc++); s.stats = s.stats || {};
+    const s = migrate(clone(state)); const ev = []; const rng = srng(s.rs, s.rc++); s.stats = s.stats || {};
     const finish = (ok) => { s.log = s.log.concat(ev.map(([c, t]) => ({ c, t }))).slice(-80); return { s, ev, ok }; };
     const fail = (t) => { ev.push(['info', t]); return finish(false); };
     if (s.dead && cmd.t !== 'respawn') return fail('You are dead. That tends to limit your options.');
@@ -868,7 +928,7 @@ const Engine = (() => {
         if (cmd.t === 'chop' && !has(c.inv, 'fireaxe') && !(has(c.inv, 'hatchet') && hatchetDur(c) > 0)) return fail(has(c.inv, 'hatchet') ? 'Your hatchet is broken. Repair it in the cabin (1 plank, 1 nails).' : 'You need a hatchet or an axe to chop.');
         tire(s, cmd.t === 'chop' ? 5 : 3); gain(s, ev, 'survival', 2); tick(s, cmd.t === 'chop' ? 30 : 60, ev, rng); if (s.dead || s.combat) break;
         if (cmd.t === 'chop') { if (!has(c.inv, 'fireaxe')) wear(c, ev, 4); add(c.inv, 'log'); s.stats.chopped = (s.stats.chopped || 0) + 1; ev.push(['good', `Thwack, thwack, timber. +1 log (${count(c.inv, 'log')} in your bag, 2 kg each).`]); }
-        else if (rng() < 0.45 + 0.45 * fade(b(s, 'survival'), 0.93)) { add(c.inv, 'fish'); ev.push(['good', 'A bite! You land a fish.']); }
+        else if (rng() < cap(0.45 + 0.45 * fade(b(s, 'survival'), 0.93) + (wx(s) === 'rain' ? 0.15 : 0), 0.95)) { add(c.inv, 'fish'); ev.push(['good', 'A bite! You land a fish.']); }
         else ev.push(['info', 'An hour of staring at the water. The water wins.']);
         encounter(s, ev, rng, 0.02); break;
       }
@@ -969,6 +1029,22 @@ const Engine = (() => {
         for (const [id, n] of [['beans', 4], ['jerky', 3], ['peaches', 2], ['nails', 10], ['bandage', 2], ['plank', 4]]) add(s.stash, id, n);
         ev.push(['good', 'Under the porch you find a crate with a note in Walt\'s handwriting: "If you made it a night, you\'ll make it a week. Don\'t touch the whiskey." Inside: 4 beans, 3 jerky, 2 peaches, 10 nails, 2 bandages, 4 planks. All in your stash.']);
         break;
+      }
+      case 'repairmast': case 'callrescue': {
+        if (L.k !== 'woods' || !isMast(L.x, L.y) || L.hole) return fail('You need to be at the radio mast.');
+        s.goal = s.goal || {};
+        if (cmd.t === 'repairmast') {
+          if (s.goal.repaired) return fail('The radio already works.');
+          const cost = { radio: 3, scrap: 6, nails: 6 };
+          if (!Object.entries(cost).every(([id, n]) => count(c.inv, id) >= n)) return fail(`You need ${costText(cost)} in your bag.`);
+          for (const [id, n] of Object.entries(cost)) remove(c.inv, id, n);
+          s.goal.repaired = true; tire(s, 10); gain(s, ev, 'carpentry', 15); tick(s, 180, ev, rng);
+          ev.push(['good', 'Three hours of wiring, swearing and climbing. The red light at the top blinks. The radio hisses to life.']); break;
+        }
+        if (!s.goal.repaired) return fail('Repair the radio first.');
+        if (s.goal.callDay) return fail(`Help is coming. Be here at dawn on day ${s.goal.callDay + 3}.`);
+        s.goal.callDay = dayOf(s.t); tick(s, 30, ev, rng);
+        ev.push(['good', `"...copy, survivor. Rescue flight in three days. Be at the mast at dawn on day ${s.goal.callDay + 3}." Static. Three more nights. Hole up here, or come back in time.`]); break;
       }
       case 'takebike': {
         if (L.hole) return fail('Leave the shelter first.');
@@ -1158,6 +1234,11 @@ const Engine = (() => {
         if (T.type === 'pines') a('Chop a log · 30 min', { t: 'chop' }, '', 'here');
         if (BUILT.includes(T.type) && w.u >= T.s && !w.salv && !(s.claims && s.claims[key(L.x, L.y)])) a('Salvage for nails · 1h', { t: 'salvage' }, '', 'here');
         if (T.type === 'quarry') a('Break stone · 45 min', { t: 'breakstone' }, '', 'here');
+        if (T.type === 'mast') {
+          const g = s.goal || {};
+          if (!g.repaired) a(`Repair the radio · 3 radio parts, 6 scrap, 6 nails`, { t: 'repairmast' }, ['radio', 'scrap', 'nails'].every((id, j) => count(s.char.inv, id) >= [3, 6, 6][j]) ? 'main' : 'muted', 'here');
+          else if (!g.callDay) a('Call for rescue', { t: 'callrescue' }, 'main', 'here');
+        }
         const cl = s.claims && s.claims[key(L.x, L.y)];
         if (!cl && claimable(s, L.x, L.y)) a('Claim this land', { t: 'claim' }, 'main', 'land');
         if (cl) {
@@ -1179,6 +1260,7 @@ const Engine = (() => {
 
   function describe(s) {
     const L = s.loc;
+    if (s.dead && s.dead.won) return { title: 'Rescued!', sub: `${MODES[s.mode].n} run`, lines: [`On day ${s.dead.days} a helicopter lifted you off the old radio mast. You made it out of the woods.`, `Final score: ${s.dead.score} (including +2000 for the rescue).`] };
     if (s.dead) return s.dead.final
       ? { title: 'Game over', sub: `${MODES[s.mode].n} run`, lines: [`${s.dead.cause}. You lasted until day ${s.dead.days}.`, `Final score: ${s.dead.score}. Your survivor goes on the Fallen list.`] }
       : { title: 'Out cold', sub: `${MODES[s.mode].n} mode`, lines: [`${s.dead.cause}.`, s.mode === 'survivor' ? 'Your bag stays where you fell. Everything in the cabin stash is safe.' : 'In Scavenger mode you keep everything. The cabin will have had a rough few hours without you.'] };
@@ -1193,6 +1275,7 @@ const Engine = (() => {
     if (L.hole) return { title: T.n, sub: `Holed up · ${where(L.x, L.y)}`, lines: [`Your barricade: ${w.sh.hp}/${w.sh.max}. If it breaks, something comes in.`, 'Your cabin is on its own tonight. If they break in there, they take food from the stash.', timeLine] };
     const lines = [T.d];
     if (SHELTERS.includes(T.type)) lines.push('You could hole up here for the night (from 18:00).');
+    if (T.type === 'mast') { const g = s.goal || {}; lines.push(!g.repaired ? 'Repair it with 3 radio parts, 6 scrap and 6 nails (radio parts turn up in buildings 10+ blocks from home).' : g.callDay ? `Rescue comes at dawn on day ${g.callDay + 3}. Be here.` : 'The radio works. Call for rescue, then survive three nights and be here at dawn.'); }
     if (L.x || L.y) lines.push(`Discovered by you on day ${w.day}.`);
     if (T.type === 'pines') lines.push('Plenty of trees. You can chop logs here as often as you like.');
     if (T.type === 'lake') lines.push('The fish never run out. Your patience might.');
@@ -1201,7 +1284,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.0', MAST, WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -1212,9 +1295,10 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-let S = get(KEY); if (!S || S.v !== 3) S = null;
+let S = get(KEY); if (!S || S.v !== 3) S = null; else S = E.migrate(S);
 let fallen = get(FKEY) || [];
 // open on the tab that matches where you are: outside → Map, inside → Cabin
+const ZOOMS = [3, 4, 6, 9, 12]; let zoomI = null, panX = 0, panY = 0;
 let pulse = [], lastLogLen = 0, tab = S && S.loc.k === 'woods' ? 'map' : 'cabin', openItem = null, tileSel = null, lastHit = null, warnedDay = 0, pending = null, toastTimer = null;
 const wide = () => window.matchMedia('(min-width:1000px)').matches;
 const fmt = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`;
@@ -1252,6 +1336,7 @@ function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e
 function act(cmd) {
   const locBefore = S.loc.k, before = S.log.length, hp0 = S.char.hp, foe0 = S.combat ? S.combat.hp : null, inFight = !!S.combat;
   const res = E.resolve(S, cmd); S = res.s;
+  if (['move', 'travel', 'outside', 'inside'].includes(cmd.t)) { panX = 0; panY = 0; }
   // fight pop-up: keep the last few lines, and a short result when it is over
   if (S.combat && !inFight) fightLog = [];
   if (S.combat || inFight) fightLog = fightLog.concat(res.ev.filter(([c2]) => c2 !== 'move').map(([, t]) => t)).slice(-6);
@@ -1265,12 +1350,14 @@ function act(cmd) {
   pulse = alert.map(([, t]) => /food|starv|hungry/i.test(t) ? 'food' : /energy|exhaust/i.test(t) ? 'en' : /health|hurt/i.test(t) ? 'hp' : '').filter(Boolean);
   // pop-ups: every warning, plus the most useful other line (a find, a level-up, dawn...)
   alert.forEach(([, t]) => toast(t, 'alert'));
+  res.ev.filter(([c2]) => c2 === 'tip').forEach(([, t]) => toast('Tip: ' + t, 'tip'));
   const finds = res.ev.filter(([c, t]) => c === 'good' && /You find|Taken|You land|\+1 log|nails|is now level|crate/.test(t));
   const other = finds.length ? finds[finds.length - 1] : big.length ? big[big.length - 1] : null;
   if (other) toast(other[1].length > 90 ? other[1].split('. ')[0] + '.' : other[1]);
   // on phones, jump to where the action is: a fight or a death shows on Map, walking in or out switches tab
   if (!wide()) { if ((S.combat && !inFight) || S.dead) tab = 'map'; else if (S.loc.k !== locBefore) tab = S.loc.k === 'cabin' ? 'cabin' : 'map'; }
-  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
+  if (S.dead && S.dead.won && !S.dead.recorded) toast('Rescued! You made it out of the woods.', 'tip');
+  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.won ? `Rescued (${E.MODES[S.mode].n})` : S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
   put(KEY, S); render(true);
 }
 function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; put(KEY, S); render(false); }
@@ -1279,6 +1366,8 @@ const ICON = {
   hp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>',
   food: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 8h3.5"/></svg>',
   en: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 15a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.5 1.5A3.5 3.5 0 0 1 17.5 15zM8 18l-1 2M12 18l-1 2M16 18l-1 2"/></svg>',
+  fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M2 13h20M5 17h14M8 5h8"/></svg>',
   bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5L15 9M8 6h3"/></svg>',
   bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6"/><rect x="5" y="6" width="14" height="15" rx="3"/><path d="M8 13h8v4H8z"/></svg>',
 };
@@ -1408,6 +1497,7 @@ const PLACE = {
   tower: '<path d="M12 10v11M8 21l4-11 4 11M6.5 6.5a7.5 7.5 0 0 1 11 0M9 9a4 4 0 0 1 6 0"/>',
   clearing: '<path d="M3 20h18M6 20c0-3 .6-5.5 2-7M9 20c0-2 .3-3.5 1-4.5M15 20c0-3.5 1-6 3-7.5M18.5 20c0-2-.4-3.5-1.3-4.5"/>',
   marsh: '<path d="M3 21h18M7 21V10M12 21V6M17 21V11M7 10c-.3-2 .4-3.5 1.5-4.5M12 6c.7-1.3 2-2 3.3-1.6M3 17.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0"/>',
+  mast: '<path d="M12 7v14M8 21l4-14 4 14M9.5 15h5M5 5a9.5 9.5 0 0 1 14 0M7.5 7.5a5.5 5.5 0 0 1 9 0"/><circle cx="12" cy="6" r="1"/>',
   summer: '<path d="M5 21V3M5 4h13l-3.5 4L18 12H5"/>',
 };
 const placeIcon = (type) => PLACE[type] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PLACE[type]}</svg>` : '';
@@ -1436,6 +1526,7 @@ function render(animate) {
   const c = S.char, night = E.isNight(S.t), ud = E.untilDark(S.t), L = S.loc;
   // HUD
   $('clock').innerHTML = `Day ${E.dayOf(S.t)} · ${E.clock(S.t)}<span class="phase"> · ${night ? (E.isBlood(E.dayOf(S.t - 360)) ? 'blood moon' : 'night') : ud <= 120 ? `dark in ${fmt(ud)}` : 'day'}</span>`;
+  { const w = E.wx(S); if (w !== 'clear') $('clock').insertAdjacentHTML('beforeend', `<span class="wx" title="${E.WEATHER[w].n}: ${E.WEATHER[w].d}" aria-label="Weather: ${E.WEATHER[w].n}">${ICON[w]}</span>`); }
   $('clock').className = 'clock' + (night || ud <= 120 ? ' warn' : '');
   const meter = (k, v, low, lab) => `<span class="m${low ? ' low' : ''}${pulse.includes(k) ? ' pulse' : ''}" title="${lab} ${Math.round(v)}/100" aria-label="${lab} ${Math.round(v)} of 100">${ICON[k]}<i><b style="width:${Math.max(0, Math.min(100, v))}%"></b></i></span>`;
   $('meters').innerHTML = meter('hp', Math.max(0, c.hp), c.hp < 30, 'Health') + meter('food', c.food, c.food < 20, 'Food') + meter('en', c.en, c.en < 25, 'Energy');
@@ -1466,7 +1557,7 @@ function render(animate) {
   if (S.loc.k === 'cabin' && !S.combat && !S.dead) sc += `<p class="note">Barricading, building, cooking and your stash are on the Cabin tab.</p>${wide() ? '' : '<button class="btn" data-tabbtn="cabin">Open the Cabin tab</button>'}`;
   const box = E.container(S);
   if (box && !box.own && !S.combat) sc += `<div class="boxhead"><h3>${esc(box.label)}</h3>${box.list.length > 1 ? btn('Take all', { t: 'takeall' }, 'sm') : ''}</div><div class="rows">${box.list.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${btn('Take', { t: 'take', id: i.id }, 'sm')}</div>`).join('')}</div>`;
-  if (S.dead && S.lastWords) {
+  if (S.dead && S.lastWords && !S.dead.won) {
     const w = S.lastWords;
     sc += `<div class="dead"><h4>What happened</h4><p>Day ${esc(w.day)}, ${esc(w.time)} · ${esc(w.where)}.</p><p>When you died: food <b>${esc(w.food)}</b>, energy <b>${esc(w.en)}</b>.</p><p>${/Starved/.test(w.cause) ? 'Your food ran out, and an empty stomach costs about 5 health per hour. Eat when the fork icon turns red, and carry food on long trips.' : /exhaustion/.test(w.cause) ? 'Your energy hit 0, which costs health every hour. Sleep every night, at home or in a shelter.' : /ate/.test(w.cause) ? 'Raw fish, berries and unlabelled cans can make you sick. Cook fish on the stove first.' : 'Fights get harder further from home and at night. Heal before you head out, and use Run when a fight goes badly.'}</p></div>`;
   }
@@ -1475,7 +1566,7 @@ function render(animate) {
   for (const id of ['log', 'log2']) { const el = $(id); el.innerHTML = logHtml; el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
 
   const A = E.actions(S);
-  renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
+  renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); renderGoal(); placeScene(); measureBars();
 }
 
 // --- fights happen in a pop-up window so you cannot miss them; it ends with a short result
@@ -1576,6 +1667,22 @@ function skillText(k, b) {
     cooking: `Gain it by eating and cooking. Now: food fills +${pct(4 * b)} more, ${pct(90 * fade(b, 0.9))} less chance of getting sick.`,
   }[k];
 }
+// season goal: where the mast is and how far along you are
+function renderGoal() {
+  const g = S.goal || {}, parts = cnt('radio'), M = E.MAST, d = Math.abs(M.x) + Math.abs(M.y);
+  const status = S.dead && S.dead.won ? 'Rescued. You made it out.' : !g.repaired ? `Radio parts: <b>${parts}/3</b> (bag and stash). They turn up in buildings 10+ blocks from home. Then bring 6 scrap and 6 nails.` : g.callDay ? `Help is coming: be at the mast at dawn on <b>day ${g.callDay + 3}</b>. Hole up there for the nights.` : 'The radio works. Go to the mast and call for rescue.';
+  $('goalp').innerHTML = `<h3>The way out</h3><p class="note" style="margin-top:0">Walt circled an old radio mast on his map, about ${d} blocks to the ${M.dir} of the cabin (red circle on the map). Repair it, call for rescue, and survive until the helicopter comes.</p><p>${status}</p>`;
+}
+// save backup: the whole run as a code you can paste somewhere safe, or on another device
+function saveCode() { return 'CF1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+function readCode(code) { try { const t = code.trim(); if (!t.startsWith('CF1:')) return null; const st = JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); return st && st.v === 3 && st.char && st.world ? E.migrate(st) : null; } catch (e) { return null; } }
+function renderSave() {
+  $('savep').innerHTML = `<details><summary>Back up or move your save</summary>
+    <p class="note">Your run lives only in this browser. Copy the save code and keep it somewhere safe, or paste it on another device.</p>
+    <div class="acts"><button class="btn" id="copysave">Copy save code</button></div>
+    <textarea id="savecode" rows="3" placeholder="Paste a save code here" aria-label="Save code"></textarea>
+    <div class="acts"><button class="btn" id="loadsave">Load this save code</button></div><p class="note" id="savemsg" role="status"></p></details>`;
+}
 function renderBag() {
   const c = S.char, w = E.weight(c.inv), inCabin = S.loc.k === 'cabin';
   const bar = (lab, v, max, low, cls = '') => `<div class="bar ${cls}${low ? ' low' : ''}"><span>${esc(lab)}</span><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></b></i><em>${Math.max(0, Math.round(v))}/${max}</em></div>`;
@@ -1624,12 +1731,14 @@ function forestSmallTrees(cx, cy, R) {
   return out;
 }
 function renderMap() {
-  const L = S.loc, out = L.k === 'woods', cx = out ? L.x : 0, cy = out ? L.y : 0; let m = '';
-  // phones show 9×9 squares around you, desktop 13×13
-  const R = wide() ? 6 : 4; $('map').style.setProperty('--cols', 2 * R + 1);
+  const L = S.loc, out = L.k === 'woods', px = out ? L.x : 0, py = out ? L.y : 0; let m = '';
+  // zoom: how many squares around the centre; pan: shift the centre away from you
+  const R = ZOOMS[zoomI] ?? (wide() ? 6 : 4), cx = px + panX, cy = py + panY; $('map').style.setProperty('--cols', 2 * R + 1);
+  $('mapbar').innerHTML = `<button class="btn sm" data-zoom="-1" aria-label="Zoom in" ${zoomI === 0 ? 'disabled' : ''}>+</button><button class="btn sm" data-zoom="1" aria-label="Zoom out" ${zoomI === ZOOMS.length - 1 ? 'disabled' : ''}>−</button><span class="gap"></span>${[['w', '←', -1, 0], ['n', '↑', 0, 1], ['s', '↓', 0, -1], ['e', '→', 1, 0]].map(([d, ch, ddx, ddy]) => `<button class="btn sm" data-pan="${ddx},${ddy}" aria-label="Look ${({ w: 'west', n: 'north', s: 'south', e: 'east' })[d]}">${ch}</button>`).join('')}<button class="btn sm" data-pan="0,0" ${panX || panY ? '' : 'disabled'}>Me</button>`;
   const smallTree = forestSmallTrees(cx, cy, R);
   for (let dy = R; dy >= -R; dy--) for (let dx = -R; dx <= R; dx++) {
-    const x = cx + dx, y = cy + dy, wk = S.world[E.key(x, y)], me = !S.dead && dx === 0 && dy === 0, adj = out && !L.hole && !S.dead && !S.combat && Math.abs(dx) + Math.abs(dy) === 1;
+    const x = cx + dx, y = cy + dy, wk = S.world[E.key(x, y)], me = !S.dead && x === px && y === py, adj = out && !L.hole && !S.dead && !S.combat && Math.abs(x - px) + Math.abs(y - py) === 1;
+    const isGoal = x === E.MAST.x && y === E.MAST.y;
     const T = wk ? E.tileAt(x, y) : null;
     const done = wk && !['cabin', 'pines', 'lake', 'road'].includes(T.type) && wk.u >= T.s && (wk.salv || !E.BUILT.includes(T.type)) && !wk.body && !wk.bike && !(wk.ground && wk.ground.length);
     // your land: icon by use, outline by fence health (green > 75%, yellow 50–75%, red < 50%)
@@ -1657,7 +1766,9 @@ function renderMap() {
     // open meadow gets a soft green tint instead of an icon, so the places stand out
     const cls = [wk ? (!x && !y ? 'h' : cl ? 'k land' : T.road ? 'k road' : T.type === 'lake' ? 'k lake' : T.type === 'clearing' ? 'k meadow' : T.type === 'pines' ? 'k forest' : 'k') : '', wk && wk.body ? 'b' : '', done && !cl ? 'done' : '', fcls, me ? 'me' : '', adj ? 'adj' : ''].join(' ');
     const lab = wk ? `${cl ? 'Your land: ' + (cl.use === 'wild' ? T.n : cl.use) : T.n}, ${E.where(x, y)}${fen ? `, fence ${fen.hp}/${fen.max}` : ''}` : `Unexplored, ${E.where(x, y)}`;
-    m += `<button class="${cls}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
+    // Walt's map: the radio mast is circled in red even before you get there
+    if (isGoal && !wk) { m += `<button class="goal" data-x="${x}" data-y="${y}" aria-label="Old radio mast (circled on Walt's map), ${esc(E.where(x, y))}">${placeIcon('mast')}</button>`; continue; }
+    m += `<button class="${cls}${isGoal ? ' goal' : ''}"${bstyle ? ` style="${bstyle}"` : ''} data-x="${x}" data-y="${y}" aria-label="${esc(lab + (done ? ', picked clean' : '') + (adj ? '. Tap to walk here' : ''))}">${wk ? (wk.body ? '×' : cl ? landGlyph(cl) : T.type === 'pines' && !smallTree.has(E.key(x, y)) ? '' : glyph(T, x, y)) : ''}</button>`;
   }
   // big trees: each 2x2 block of forest gets one larger tree in its centre. Blocks are anchored to
   // even world coordinates, so the trees stay put as you walk (they don't jump with the view).
@@ -1690,6 +1801,7 @@ const LEGEND = [
   ['Along the roads', ''], ['road', 'Road: always connected, twice as fast'], ['gas', 'Gas station: snacks, nails · shelter'], ['diner', 'Roadside diner: canned food · shelter'], ['motel', 'Motel: medicine, nails · shelter'], ['hardware', 'Hardware store: lots of nails, tools'], ['trailer', 'Trailer park: food, nails · shelter'], ['car', 'Abandoned car: scrap, nails'], ['bus', 'Crashed school bus: scrap, pills · dangerous'],
   ['Forest', ''], ['logging', 'Logging camp: planks, nails, fire axe'], ['sawmill', 'Sawmill: planks, nails, logs'], ['stand', 'Hunting stand: machete, jerky · shelter'], ['ranger', 'Ranger station: medicine, crowbar · shelter'], ['campground', 'Campground: food, nails'],
   ['Meadows', ''], ['orchard', 'Apple orchard: apples'], ['farm', 'Farmhouse: seeds, nails · shelter'], ['barn', 'Old barn: nails, planks · shelter'], ['chapel', 'Woodland chapel: canned food · shelter'],
+  ['The way out', ''], ['mast', 'Old radio mast: the season goal (circled red on Walt\'s map)'],
   ['Hills and lakes', ''], ['quarry', 'Quarry: stone (never runs out), scrap, nails'], ['cave', 'Cave: shelter'], ['tower', 'Cell tower: scrap, nails'], ['summer', 'Camp Pinewood: medicine, food · shelter · dangerous'],
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
   ['Other', ''], ['×', 'Your dropped bag']];
@@ -1704,6 +1816,8 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-new]')) { S = null; put(KEY, null); return render(false); }
   const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); return; }
   const it = e.target.closest('[data-item]'); if (it) { openItem = openItem === it.dataset.item ? null : it.dataset.item; return renderBag(); }
+  const z = e.target.closest('[data-zoom]'); if (z && S) { const cur = zoomI ?? ZOOMS.indexOf(wide() ? 6 : 4); zoomI = Math.max(0, Math.min(ZOOMS.length - 1, cur + +z.dataset.zoom)); return renderMap(); }
+  const pn = e.target.closest('[data-pan]'); if (pn && S) { const [ddx, ddy] = pn.dataset.pan.split(',').map(Number); const step = Math.max(2, Math.floor((ZOOMS[zoomI] ?? (wide() ? 6 : 4)) / 2)); if (!ddx && !ddy) { panX = 0; panY = 0; } else { panX += ddx * step; panY += ddy * step; } return renderMap(); }
   const tl = e.target.closest('[data-x]');
   if (tl && S) {
     const x = +tl.dataset.x, y = +tl.dataset.y, L = S.loc;
@@ -1721,6 +1835,33 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-tuthide]')) { tutHidden = true; put('cabin-fever-tut-hidden', true); renderTut(); } });
 $('tutshow').addEventListener('click', () => { tutHidden = false; put('cabin-fever-tut-hidden', false); tab = S && S.loc.k === 'woods' ? 'map' : 'cabin'; render(false); window.scrollTo({ top: 0 }); });
+// save backup buttons (the panel is rendered once, so bind with delegation)
+let loadArmed = null;
+document.addEventListener('click', async (e) => {
+  if (e.target.id === 'copysave' && S) {
+    const code = saveCode(); $('savecode').value = code;
+    try { await navigator.clipboard.writeText(code); $('savemsg').textContent = 'Copied. Paste it somewhere safe.'; }
+    catch (err) { $('savecode').select(); $('savemsg').textContent = 'Your browser blocked copying. The code is in the box: select it and copy it yourself.'; }
+  }
+  if (e.target.id === 'loadsave') {
+    const st = readCode($('savecode').value);
+    if (!st) { $('savemsg').textContent = 'That does not look like a Cabin Fever save code.'; return; }
+    if (S && !loadArmed) { loadArmed = setTimeout(() => { loadArmed = null; $('loadsave').textContent = 'Load this save code'; }, 4000); $('loadsave').textContent = 'Tap again: this replaces your current run'; return; }
+    clearTimeout(loadArmed); loadArmed = null; S = st; put(KEY, S); tab = S.loc.k === 'woods' ? 'map' : 'cabin'; render(false); $('savemsg').textContent = 'Save loaded.';
+  }
+});
+renderSave();
+// version and change list
+const CHANGES = [
+  ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. The radio mast: a way out. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas.'],
+  ['0.4', 'Claim, farm and fence land next to the cabin. Fight window. Hatchet that wears down. Desktop layout with the map in the middle.'],
+  ['0.3', 'Regions and roads, more places, fast travel, shelters, the bike, tutorial with Walt\'s supply crate.'],
+  ['0.2', 'Cabin in the woods: barricades, night attacks, three game modes, skills that grow by doing.'],
+];
+$('ver').textContent = 'Cabin Fever v' + E.VERSION;
+$('news').innerHTML = CHANGES.map(([v, t]) => `<h4>v${v}</h4><p style="margin:0 0 8px">${esc(t)}</p>`).join('');
+$('newsbtn').addEventListener('click', (e) => { e.preventDefault(); $('newsbg').hidden = false; $('newsok').focus(); });
+$('newsok').addEventListener('click', () => { $('newsbg').hidden = true; });
 let armed = null;
 $('reset').addEventListener('click', () => {
   if (!armed) { $('reset').textContent = 'Tap again to abandon this run'; armed = setTimeout(() => { armed = null; $('reset').textContent = 'New run'; }, 3000); return; }

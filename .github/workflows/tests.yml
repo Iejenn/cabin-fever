@@ -1,0 +1,22 @@
+# Runs the engine tests on every push and pull request, and checks that
+# index.html was rebuilt from src/ (so the playable file never drifts from the source).
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Engine tests
+        run: node tests/engine.test.mjs
+      - name: index.html is up to date with src/
+        run: |
+          node build.mjs
+          git diff --exit-code index.html || (echo "index.html is out of date: run 'node build.mjs' and commit it" && exit 1)
