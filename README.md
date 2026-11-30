@@ -19,6 +19,7 @@ Scavenge the woods by day, barricade the door and windows before dark, claim the
 - **Sneaking.** Enemies that haven't seen you can be snuck past or ambushed.
 - **Survival.** Food, energy and health, with warnings before anything gets dangerous. Shelters (motels, barns, caves…) let you spend a night away from home.
 - **Skills that grow by doing.** Combat, sneaking, scavenging, carpentry, survival and cooking, with no level cap. Tiredness weakens all of them until you sleep.
+- **Up to 3 characters,** each with its own mode, woods and cabin.
 - **Three modes.** Scavenger (keep everything when you die), Survivor (your bag stays where you fell, and you lose 10% of your skill XP), Hardcore (one life).
 
 ## Project layout

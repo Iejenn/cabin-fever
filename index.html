@@ -63,7 +63,6 @@ main{max-width:1600px;margin:0 auto;padding:14px max(3vw,12px) 24px;display:grid
 @media(min-width:1000px){
  main{grid-template-columns:minmax(260px,1fr) minmax(0,1.7fr) minmax(280px,1.1fr);align-items:start}
  .col{display:grid;gap:14px;align-content:start;min-width:0}
- .mlog{display:none}
  /* the map fills the middle column but always fits the screen height */
  #map{max-width:min(100%, calc(100vh - var(--hud,64px) - var(--dockh,120px) - 120px));margin:0 auto}
  .sky{height:clamp(100px,11vw,150px)}
@@ -111,7 +110,12 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
    otherwise a short log on a new game would block the page from scrolling */
 .log{height:clamp(170px,30vh,340px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px}
 .log.scrolls{overscroll-behavior:contain}
-.mlog{height:clamp(130px,22vh,240px)}
+/* phones: the log tab uses the whole screen between the top bar and the bottom bar */
+@media(max-width:999px){.tab[data-tab=log] .log{height:calc(100dvh - var(--hud,110px) - var(--dockh,120px) - 40px);min-height:240px}}
+.recent{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:var(--bg);font-size:15px}
+.recent p{margin:2px 0}
+.recent p.bad,.recent p.death{color:var(--accent)}
+.recent a{font-size:14px}
 .log p{margin:0 0 8px;padding-left:10px;border-left:2px solid transparent;opacity:.62}
 .log p.cur{opacity:1}
 .log p.move{color:var(--mute)}
@@ -137,6 +141,12 @@ h4{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--mute)}
 .modes{display:grid;gap:10px;margin-top:12px}
 .mode{display:block;width:100%;padding:14px 16px}
 .mode strong{display:block;font-size:17px}
+.slots{display:grid;gap:10px;margin-top:12px}
+.slot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.slot.cur{border-color:var(--ink)}
+.slot strong{display:block}
+.slot span{color:var(--mute);font-size:14px}
+.slotbtns{display:flex;gap:8px}
 .mode span{display:block;color:var(--mute);font-size:14px}
 
 /* cabin */
@@ -300,12 +310,13 @@ footer p{margin:0;max-width:70ch}
   </div>
   </div>
   <div class="col col-right">
-  <div class="tab" data-tab="cabin"><section class="panel" id="cabin"></section><section class="panel log mlog" id="log2" aria-label="What happened"></section></div>
+  <div class="tab" data-tab="cabin"><section class="panel" id="cabin"></section></div>
+  <div class="tab" data-tab="log"></div>
   </div>
 </main>
 <footer>
   <p><b id="ver"></b> · <a href="#" id="newsbtn">What's new</a><br>Test build. Saves in this browser. Everyone will share the same woods (Season 1), so later the map can say who discovered each spot first, and highscores get checked on the server.</p>
-  <span><button class="btn" id="tutshow">Show tutorial</button> <button class="btn" id="reset">New run</button></span>
+  <span><button class="btn" data-slots="1">Characters</button> <button class="btn" id="tutshow">Show tutorial</button> <button class="btn" id="reset">New run</button></span>
 </footer>
 <div class="dock" id="dock"><div class="in" id="dockin"></div></div>
 <div class="sheetbg" id="newsbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newst"><h2 id="newst">What's new</h2><div id="news"></div><div class="acts"><button class="btn main" id="newsok">Close</button></div></div></div>
@@ -1248,18 +1259,27 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.5.2', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.6.0', WEATHER, weatherOf, wx, migrate, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
 <script>
 {
-const E = Engine, KEY = 'cabin-fever-save-v2', FKEY = 'cabin-fever-fallen-v1';
+const E = Engine, OLDKEY = 'cabin-fever-save-v2', FKEY = 'cabin-fever-fallen-v1', AKEY = 'cabin-fever-active';
+// three character slots; each slot is a separate run with its own mode, world and base
+const SLOTS = 3, slotKey = (i) => 'cabin-fever-slot-' + i;
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-let S = get(KEY); if (!S || S.v !== 3) S = null; else S = E.migrate(S);
+// a save from before slots becomes character 1
+if (get(OLDKEY) && !get(slotKey(1))) { put(slotKey(1), get(OLDKEY)); try { localStorage.removeItem(OLDKEY); } catch (e) {} }
+let slot = +get(AKEY) || 1;
+const readSlot = (i) => { const st = get(slotKey(i)); return st && st.v === 3 ? E.migrate(st) : null; };
+let S = readSlot(slot);
+// open on the character screen when there is more than one character, otherwise straight into the game
+let showSlots = [1, 2, 3].filter((i) => readSlot(i)).length > 1;
+const save = () => put(slotKey(slot), S);
 let fallen = get(FKEY) || [];
 // open on the tab that matches where you are: outside → Map, inside → Cabin
 const ZOOMS = [3, 4, 6, 9, 12]; let zoomI = null, panX = 0, panY = 0;
@@ -1321,9 +1341,9 @@ function act(cmd) {
   // on phones, jump to where the action is: a fight or a death shows on Map, walking in or out switches tab
   if (!wide()) { if ((S.combat && !inFight) || S.dead) tab = 'map'; else if (S.loc.k !== locBefore) tab = S.loc.k === 'cabin' ? 'cabin' : 'map'; }
   if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
-  put(KEY, S); render(true);
+  save(); render(true);
 }
-function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; put(KEY, S); render(false); }
+function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; showSlots = false; save(); render(false); }
 const btn = (label, cmd, cls = '', extra = '') => `<button class="btn ${cls}" data-cmd="${esc(JSON.stringify(cmd))}"${extra}>${label}</button>`;
 const ICON = {
   hp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>',
@@ -1390,6 +1410,12 @@ function placeTut() { const t = $('tut'), home = wide() ? document.querySelector
 // desktop: the "Here" card sits at the top of the right panel, beside the map; on phones it stays under the map
 // desktop: log on top of the right panel with "Here" under it, and the cabin overview below the map.
 // phones: everything goes back into its tab (map tab = map, here, log; cabin tab = cabin).
+function recentHtml() {
+  if (wide() || !S || !S.log.length) return '';
+  const cur = S.log.slice(Math.max(lastLogLen, S.log.length - 3)).filter((l) => l.c !== 'tip');
+  if (!cur.length) return '';
+  return `<div class="recent" aria-live="polite">${cur.map((l) => `<p class="${esc(l.c)}">${esc(l.t)}</p>`).join('')}<a href="#" data-tabbtn="log">Full log</a></div>`;
+}
 function placeScene() {
   const sc = $('scene'), log = $('log'), cab = document.querySelector('.tab[data-tab=cabin]');
   if (wide()) {
@@ -1399,7 +1425,7 @@ function placeScene() {
     if (cab.parentElement !== mid) mid.append(cab);
   } else {
     if (sc.previousElementSibling !== $('mapp')) $('mapp').after(sc);
-    if (log.previousElementSibling !== sc) sc.after(log);
+    const lt = document.querySelector('.tab[data-tab=log]'); if (log.parentElement !== lt) lt.append(log);
     const r = document.querySelector('.col-right'); if (cab.parentElement !== r) r.append(cab);
   }
 }
@@ -1467,7 +1493,7 @@ const placeIcon = (type) => PLACE[type] ? `<svg viewBox="0 0 24 24" fill="none" 
 // lakes have no icon: the water itself is the picture (see renderMap)
 const glyph = (T, x, y) => T.type === 'clearing' || T.type === 'lake' ? '' : T.type === 'pines' ? TREE : T.type === 'cabin' ? HOUSE : T.type === 'road' ? roadIcon(x, y) : T.road ? roadIcon(x, y) + `<span class="pl">${placeIcon(T.type) || esc(T.g)}</span>` : placeIcon(T.type) || esc(T.g);
 
-const TABS = [['map', 'Map'], ['cabin', 'Cabin'], ['you', 'You'], ['bag', 'Bag']];
+const TABS = [['map', 'Map'], ['cabin', 'Cabin'], ['log', 'Log'], ['you', 'You'], ['bag', 'Bag']];
 function renderTabs() {
   const weak = S && Object.values(S.def).some((d) => d.hp < 20 && d.n !== 'Fence');
   $('tabs').innerHTML = S ? TABS.map(([id, n]) => `<button role="tab" data-tabbtn="${id}" aria-selected="${tab === id}">${n}${id === 'cabin' && weak ? '<span class="dot" aria-label="weak barricade"></span>' : ''}</button>`).join('') : '';
@@ -1478,11 +1504,19 @@ function renderTabs() {
 
 function render(animate) {
   renderTabs();
-  if (!S) { // mode picker
+  if (showSlots || !S) { // character screen or mode picker
     $('clock').textContent = ''; $('meters').innerHTML = ''; $('load').hidden = true; $('dock').hidden = true;
     $('scene').className = 'panel scene';
-    $('scene').innerHTML = `<h2>Uncle Walt's cabin</h2><p class="sub">Choose how hard you want this to be</p><p>You wake up in your uncle's cabin deep in the woods. No fence, no walls, just a door with an old latch and two windows. Every night, they come. Every night, there are more.</p><div class="modes">${Object.entries(E.MODES).map(([id, m]) => `<button class="btn mode" data-mode="${id}"><strong>${esc(m.n)}</strong><span>${esc(m.d)}</span></button>`).join('')}</div>`;
-    $('log').hidden = true; $('tut').hidden = true; $('mapp').hidden = true; $('fightbg').hidden = true; renderFallen();
+    if (showSlots) {
+      $('scene').innerHTML = `<h2>Your characters</h2><p class="sub">Up to ${SLOTS}, each with its own mode, woods and cabin</p><div class="slots">${[1, 2, 3].map((i) => {
+        const st = readSlot(i);
+        if (!st) return `<div class="slot"><div><strong>Character ${i}</strong><span>Empty</span></div><button class="btn main" data-slotplay="${i}">New character</button></div>`;
+        const dead = st.dead && st.dead.final, info = `${E.MODES[st.mode].n} · day ${E.dayOf(st.t)} · score ${dead ? st.dead.score : E.score(st)}${dead ? ' · dead' : st.dead ? ' · out cold' : ''}`;
+        return `<div class="slot${i === slot ? ' cur' : ''}"><div><strong>Character ${i}${i === slot ? ' · last played' : ''}</strong><span>${esc(info)}</span></div><div class="slotbtns"><button class="btn main" data-slotplay="${i}">${dead ? 'View' : 'Play'}</button><button class="btn" data-slotdel="${i}">Delete</button></div></div>`;
+      }).join('')}</div>`;
+    } else
+    $('scene').innerHTML = `<h2>Uncle Walt's cabin</h2><p class="sub">Character ${slot}: choose how hard you want this to be · <a href="#" data-slots="1">all characters</a></p><p>You wake up in your uncle's cabin deep in the woods. No fence, no walls, just a door with an old latch and two windows. Every night, they come. Every night, there are more.</p><div class="modes">${Object.entries(E.MODES).map(([id, m]) => `<button class="btn mode" data-mode="${id}"><strong>${esc(m.n)}</strong><span>${esc(m.d)}</span></button>`).join('')}</div>`;
+    $('log').hidden = true; $('tut').hidden = true; $('mapp').hidden = true; $('fightbg').hidden = true; $('tabs').innerHTML = ''; renderFallen();
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === 'map')); const t = E.newGame('survivor', 'intro'); t.t = 21 * 60; sky(t); return;
   }
   $('log').hidden = false; $('mapp').hidden = false; $('dock').hidden = false; $('tut').hidden = tutHidden;
@@ -1524,9 +1558,9 @@ function render(animate) {
     const w = S.lastWords;
     sc += `<div class="dead"><h4>What happened</h4><p>Day ${esc(w.day)}, ${esc(w.time)} · ${esc(w.where)}.</p><p>When you died: food <b>${esc(w.food)}</b>, energy <b>${esc(w.en)}</b>.</p><p>${/Starved/.test(w.cause) ? 'Your food ran out, and an empty stomach costs about 5 health per hour. Eat when the fork icon turns red, and carry food on long trips.' : /exhaustion/.test(w.cause) ? 'Your energy hit 0, which costs health every hour. Sleep every night, at home or in a shelter.' : /ate/.test(w.cause) ? 'Raw fish, berries and unlabelled cans can make you sick. Cook fish on the stove first.' : 'Fights get harder further from home and at night. Heal before you head out, and use Run when a fight goes badly.'}</p></div>`;
   }
-  $('scene').innerHTML = sc;
+  $('scene').innerHTML = (S.combat ? '' : recentHtml()) + sc;
   const logHtml = S.log.slice(-50).map((l, i, arr) => { const idx = S.log.length - arr.length + i, cur = idx >= lastLogLen; return `<p class="${esc(l.c)}${cur ? ' cur' : ''}${cur && animate ? ' new' : ''}">${esc(l.t)}</p>`; }).join('');
-  for (const id of ['log', 'log2']) { const el = $(id); el.innerHTML = logHtml; el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
+  for (const id of ['log']) { const el = $(id); el.innerHTML = logHtml; el.scrollTop = el.scrollHeight; el.classList.toggle('scrolls', el.scrollHeight > el.clientHeight + 2); }
 
   const A = E.actions(S);
   renderDock(A); renderCabin(A); renderBag(); renderMap(); renderFallen(); renderTut(); placeScene(); measureBars();
@@ -1581,19 +1615,16 @@ function renderDock(A) {
       : `<span class="${late || night ? 'warn' : ''}">Home ${d} ${d === 1 ? 'block' : 'blocks'} · ~${fmt(mins)}</span><span class="${late || night ? 'warn' : ''}">${night ? 'It is night' : `dark in ${fmt(ud)}`}</span>`;
     const arrow = (dir, ch, lab) => btn(ch, { t: 'move', dir }, 'arrow', ` aria-label="${lab}"`);
     row = arrow('w', '←', 'West') + arrow('n', '↑', 'North') + arrow('s', '↓', 'South') + arrow('e', '→', 'East');
-    const T0 = E.tileAt(L.x, L.y), w0 = S.world[E.key(L.x, L.y)] || {};
-    const openRoom = T0.rooms.some((r) => !(w0.r && w0.r[r.i]) && r.ev !== 'noise');
-    const main = A.find((a) => a.cmd.t === 'inside') || (openRoom ? { cmd: { t: 'search' }, kind: 'main', label: 'Search' } : null) || A.find((a) => a.group === 'here' && a.kind !== 'muted');
-    if (main) row += btn(main.cmd.t === 'inside' ? 'Inside' : main.cmd.t === 'search' ? (main.kind === 'muted' ? 'Empty' : 'Search') : main.label.split(' ·')[0], main.cmd, main.kind === 'muted' ? 'muted' : 'main');
+    if (home) row += btn('Inside', { t: 'inside' }, 'main');
   }
-  $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole ? ' move' : ''}">${row}</div>`;
+  $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole && !L.x && !L.y ? ' move' : ''}">${row}</div>`;
 }
 
 // --- cabin tab: resources, barricades with inline buttons, affordable builds first
 function renderCabin(A) {
   const inside = S.loc.k === 'cabin' && !S.dead && !S.combat, c = S.char;
   const res = ['log', 'plank', 'nails', 'scrap', 'seeds', 'fish', 'potato'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(/^Raw fish$/, 'Fish'))} <b>${n}</b></span>` : ''; }).join('');
-  let h = `<h2>Walt's cabin</h2><p class="sub">${inside ? 'Barricade, build, cook. Materials come from your stash and bag together.' : 'You are not inside. Building and barricading happen in the cabin.'}</p><div class="res">${res}</div><h4>Barricades</h4>`;
+  let h = recentHtml() + `<h2>Walt's cabin</h2><p class="sub">${inside ? 'Barricade, build, cook. Materials come from your stash and bag together.' : 'You are not inside. Building and barricading happen in the cabin.'}</p><div class="res">${res}</div><h4>Barricades</h4>`;
   for (const [k, d] of Object.entries(S.def)) {
     const a = A.find((x) => (x.cmd.t === 'barricade' && x.cmd.p === k) || (k === 'fence' && x.cmd.t === 'repairfence'));
     const label = d.hp >= d.max ? 'Full' : k === 'fence' ? 'Repair' : `+${(S.up.workbench ? 40 : 25) + 2 * (E.eff(S, 'carpentry') - 1)}`;
@@ -1643,8 +1674,8 @@ function renderSave() {
 function renderBag() {
   const c = S.char, w = E.weight(c.inv), inCabin = S.loc.k === 'cabin';
   const bar = (lab, v, max, low, cls = '') => `<div class="bar ${cls}${low ? ' low' : ''}"><span>${esc(lab)}</span><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></b></i><em>${Math.max(0, Math.round(v))}/${max}</em></div>`;
-  $('status').innerHTML = `<div class="who">${esc(E.MODES[S.mode].n)}<span>${c.kills} kills · ${Object.keys(S.world).length} spots · score ${E.score(S)}</span></div>` +
-    bar('Health', c.hp, 100, c.hp < 30) + bar('Food', c.food, 100, c.food < 20) + bar('Energy', c.en, 100, c.en < 25) + bar('Load', w, E.CAP, w > E.CAP) +
+  $('status').innerHTML = `<div class="who">Character ${slot} · ${esc(E.MODES[S.mode].n)}<span>${c.kills} kills · ${Object.keys(S.world).length} spots · score ${E.score(S)}</span></div>` +
+    `<button class="btn sm" data-slots="1" style="margin-bottom:8px">Switch character</button>` + bar('Health', c.hp, 100, c.hp < 30) + bar('Food', c.food, 100, c.food < 20) + bar('Energy', c.en, 100, c.en < 25) + bar('Load', w, E.CAP, w > E.CAP) +
     `<div class="boxhead"><h4 style="margin:0">Skills${E.tiredPenalty(c.en) ? ` · tired, −${E.tiredPenalty(c.en)} to all` : ''}</h4><button class="btn sm qbtn" data-skillhelp="1" aria-expanded="${skillHelp}" aria-label="What do skills do?">?</button></div>` + Object.entries(E.SKILLS).map(([k, sk]) => {
       const xp = c.sk[k], Lv = E.lvl(xp), lo = Lv > 1 ? E.xpFor(Lv - 1) : 0, hi = E.xpFor(Lv), pct = Lv >= 10 ? 100 : (xp - lo) / (hi - lo) * 100, e = E.eff(S, k);
       return `<div class="bar sk" title="${esc(sk.d)}"><span>${esc(sk.n)}</span><i><b style="width:${pct}%"></b></i><em>lvl ${e}${e < Lv ? `<s>${Lv}</s>` : ''}</em></div>${skillHelp ? `<p class="skhelp">${esc(skillText(k, e - 1))}</p>` : ''}`;
@@ -1766,7 +1797,12 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-skillhelp]')) { skillHelp = !skillHelp; return renderBag(); }
   if (e.target.closest('[data-showfight]')) { $('fightbg').hidden = false; return; }
   if (e.target.closest('[data-fightok]')) { fightResult = null; return render(false); }
-  if (e.target.closest('[data-new]')) { S = null; put(KEY, null); return render(false); }
+  if (e.target.closest('[data-new]')) { S = null; save(); return render(false); }
+  // character screen: play, start or delete a character
+  const sp = e.target.closest('[data-slotplay]'); if (sp) { slot = +sp.dataset.slotplay; put(AKEY, slot); S = readSlot(slot); showSlots = false; lastLogLen = S ? S.log.length : 0; tab = S && S.loc.k === 'woods' ? 'map' : 'cabin'; fightResult = null; panX = 0; panY = 0; render(false); window.scrollTo({ top: 0 }); return; }
+  const sd = e.target.closest('[data-slotdel]');
+  if (sd) { const i = +sd.dataset.slotdel; if (delArmed !== i) { delArmed = i; sd.textContent = 'Tap again to delete'; setTimeout(() => { if (delArmed === i) { delArmed = null; render(false); } }, 3000); return; } delArmed = null; put(slotKey(i), null); if (i === slot) S = null; return render(false); }
+  if (e.target.closest('[data-slots]')) { showSlots = true; render(false); window.scrollTo({ top: 0 }); return; }
   const t = e.target.closest('[data-tabbtn]'); if (t) { tab = t.dataset.tabbtn; render(false); window.scrollTo({ top: 0 }); return; }
   const it = e.target.closest('[data-item]'); if (it) { openItem = openItem === it.dataset.item ? null : it.dataset.item; return renderBag(); }
   const z = e.target.closest('[data-zoom]'); if (z && S) { const cur = zoomI ?? ZOOMS.indexOf(wide() ? 6 : 4); zoomI = Math.max(0, Math.min(ZOOMS.length - 1, cur + +z.dataset.zoom)); return renderMap(); }
@@ -1789,7 +1825,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => { if (e.target.closest('[data-tuthide]')) { tutHidden = true; put('cabin-fever-tut-hidden', true); renderTut(); } });
 $('tutshow').addEventListener('click', () => { tutHidden = false; put('cabin-fever-tut-hidden', false); tab = S && S.loc.k === 'woods' ? 'map' : 'cabin'; render(false); window.scrollTo({ top: 0 }); });
 // save backup buttons (the panel is rendered once, so bind with delegation)
-let loadArmed = null;
+let loadArmed = null, delArmed = null;
 document.addEventListener('click', async (e) => {
   if (e.target.id === 'copysave' && S) {
     const code = saveCode(); $('savecode').value = code;
@@ -1800,12 +1836,13 @@ document.addEventListener('click', async (e) => {
     const st = readCode($('savecode').value);
     if (!st) { $('savemsg').textContent = 'That does not look like a Cabin Fever save code.'; return; }
     if (S && !loadArmed) { loadArmed = setTimeout(() => { loadArmed = null; $('loadsave').textContent = 'Load this save code'; }, 4000); $('loadsave').textContent = 'Tap again: this replaces your current run'; return; }
-    clearTimeout(loadArmed); loadArmed = null; S = st; put(KEY, S); tab = S.loc.k === 'woods' ? 'map' : 'cabin'; render(false); $('savemsg').textContent = 'Save loaded.';
+    clearTimeout(loadArmed); loadArmed = null; S = st; save(); tab = S.loc.k === 'woods' ? 'map' : 'cabin'; render(false); $('savemsg').textContent = 'Save loaded.';
   }
 });
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.6', 'The log has its own tab on phones; Map and Cabin show what your last action did. The bottom bar is only for walking: search rooms from Here. Up to 3 characters, each with its own mode, woods and cabin (for example a Scavenger and a Hardcore run side by side). Your existing run becomes character 1.'],
   ['0.5.2', 'Fairer start: no noises or traps within 2 blocks of the cabin, and at most one noise per place. Meadows are easier to see in dark mode.'],
   ['0.5', 'Rooms in every place, with noises, locked doors, traps and hidden stashes. Sneaking past enemies. Skills without a level cap. Weather. Save backup. Map zoom and panning. Icons on the map, lakes and forests as areas. (0.5.1: the radio mast end goal is gone again. There is no way out: the end is your death.)'],
   ['0.4', 'Claim, farm and fence land next to the cabin. Fight window. Hatchet that wears down. Desktop layout with the map in the middle.'],
@@ -1819,7 +1856,7 @@ $('newsok').addEventListener('click', () => { $('newsbg').hidden = true; });
 let armed = null;
 $('reset').addEventListener('click', () => {
   if (!armed) { $('reset').textContent = 'Tap again to abandon this run'; armed = setTimeout(() => { armed = null; $('reset').textContent = 'New run'; }, 3000); return; }
-  clearTimeout(armed); armed = null; $('reset').textContent = 'New run'; S = null; put(KEY, null); render(false);
+  clearTimeout(armed); armed = null; $('reset').textContent = 'New run'; S = null; save(); render(false);
 });
 window.matchMedia('(min-width:1000px)').addEventListener('change', () => render(false));
 // side panels need to know how tall the top bar and the bottom bar are
