@@ -117,3 +117,16 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   assert.equal(m.mig, 3); assert.ok(!m.world['5,5'], 'old square forgotten'); assert.ok(m.world['0,1'] && m.world['0,0'], 'land kept');
   console.log('rooms, search everything, outposts, migration: ok');
 }
+
+// 6) night attacks only hit where you spend the night
+{
+  let s = E.newGame('survivor', 'night'); s.char.en = 100; s.char.food = 100;
+  let hx, hy; outer: for (let y = -20; y <= 20; y++) for (let x = -20; x <= 20; x++) if (E.tileAt(x, y).type === 'house' && Math.abs(x) + Math.abs(y) > 3) { hx = x; hy = y; break outer; }
+  s.loc = { k: 'woods', x: hx, y: hy }; s.world[hx + ',' + hy] = { by: 'you', day: 1, u: 0 }; s.t = 19 * 60;
+  const before = JSON.stringify(s.def);
+  let r = E.resolve(s, { t: 'holeup' }); assert.ok(r.ok);
+  r = E.resolve(r.s, { t: 'sleep', until: 'dawn' });
+  assert.equal(JSON.stringify(r.s.def), before, 'cabin untouched while you sleep elsewhere');
+  assert.ok(r.s.world[hx + ',' + hy].sh.hp < 30 || r.s.combat || r.s.dead, 'the shelter took the hits');
+  console.log('night attacks follow you: ok');
+}

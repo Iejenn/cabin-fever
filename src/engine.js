@@ -402,12 +402,16 @@ const Engine = (() => {
   function wave(s, ev, rng) {
     const day = dayOf(s.t - 360); let dmg = rint(rng, 2, 5) + Math.floor(threat(day));
     if (isBlood(day)) dmg *= 2;
-    // holed up in a shelter: the local pack hits your shelter (60% strength, no lookout help)
+    // The dead go where you are: only the place you spend the night gets attacked.
+    // Holed up in a shelter or outpost: that shelter (60% strength, no lookout help). Your cabin and land are left alone.
+    // Out in the open: no walls to hit, but the woods at night are full of them (see encounters).
+    const atBase = s.dead || s.loc.k === 'cabin' || (s.loc.k === 'woods' && !s.loc.hole && isBase(s, s.loc.x, s.loc.y));
     if (s.loc.hole && !s.dead) {
       const w = s.world[key(s.loc.x, s.loc.y)], sh = w.sh, sd = Math.round(dmg * 0.6), was = sh.hp; sh.hp = Math.max(0, sh.hp - sd);
       if (sh.hp === 0) { if (was > 0) ev.push(['bad', 'Your barricade gives way!']); if (!s.combat) spawnEnemy(s, ev, rng, 1 + Math.floor(dayOf(s.t) / 3), true, 'Something forces its way in. '); }
       else if (!s.combat && rng() < 0.3) ev.push(['bad', pick(rng, THUMPS)]);
     }
+    if (!atBase) return;
     if (s.up.lookout) dmg = Math.round(dmg * 0.75);
     for (const [k, cl] of Object.entries(s.claims || {})) {
       const here = s.loc.k === 'woods' && key(s.loc.x, s.loc.y) === k && !s.dead;
@@ -821,7 +825,7 @@ const Engine = (() => {
         if (h < 18 && h >= 6 && !(w && w.post)) return fail('Too early to hole up. Shelters are for the night (from 18:00), your outposts any time.');
         w.sh = w.sh || { hp: 30, max: 90 }; L.hole = true; tick(s, 5, ev, rng);
         if (w.post) { ev.push(['info', `Back at your outpost. Barricade: ${w.sh.hp}/${w.sh.max}.`]); break; }
-        ev.push(['info', `You wedge yourself into ${tname(T)} for the night. Barricade: ${w.sh.hp}/${w.sh.max}. Your cabin is on its own tonight.`]); break;
+        ev.push(['info', `You wedge yourself into ${tname(T)} for the night. Barricade: ${w.sh.hp}/${w.sh.max}. Tonight they come for you here, not for your cabin.`]); break;
       }
       case 'barricadesh': {
         if (!L.hole) return fail('Hole up somewhere first.');
@@ -1091,7 +1095,7 @@ const Engine = (() => {
       return { title: "Walt's cabin", sub: 'Home · your only defence', lines: ['One room, a wood stove, a couch that smells like Walt, and three ways in: the door and two windows.', weak.length ? `Weak spots: ${weak.join(', ')}.` : 'The barricades look solid. For now.', timeLine].concat(s.char.en < 25 ? ['You can barely keep your eyes open. Everything you do, you do worse.'] : []) };
     }
     const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)] || {};
-    if (L.hole) return { title: T.n, sub: `Holed up · ${where(L.x, L.y)}`, lines: [`Your barricade: ${w.sh.hp}/${w.sh.max}. If it breaks, something comes in.`, 'Your cabin is on its own tonight. If they break in there, they take food from the stash.', timeLine] };
+    if (L.hole) return { title: T.n, sub: `Holed up · ${where(L.x, L.y)}`, lines: [`Your barricade: ${w.sh.hp}/${w.sh.max}. If it breaks, something comes in.`, 'They come for you here tonight. Your cabin and land are left alone.', timeLine] };
     const lines = [T.d];
     if (SHELTERS.includes(T.type)) lines.push('You could hole up here for the night (from 18:00).');
     if (L.x || L.y) lines.push(`Discovered by you on day ${w.day}.`);
@@ -1102,5 +1106,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { OUTPOSTS, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.8.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { OUTPOSTS, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '0.8.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

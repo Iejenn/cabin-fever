@@ -401,7 +401,7 @@ const cnt = (id) => [S.stash, S.char.inv].reduce((a, l) => a + ((l.find((i) => i
 function risk(cmd) {
   if (cmd.t === 'room' && !cmd.brave) { const room = E.tileAt(S.loc.x, S.loc.y).rooms.find((r) => r.i === cmd.i); if (room && room.ev === 'noise') { pending = { ...cmd, brave: true }; return [`You hear a noise from the ${room.n.toLowerCase()}`, 'Something is in there, and it knows the place better than you. If you win, there is extra loot waiting. Check it anyway?']; } }
   const night = E.isNight(S.t), ud = E.untilDark(S.t);
-  if (cmd.t === 'outside' && (night || ud <= 120)) return night ? ['It is dark out there', 'Nights are when they hunt, and they hit harder in the dark. Your cabin keeps getting attacked while you are gone.'] : ['Almost dark', `Dark falls in ${fmt(ud)}. Anything further than ${Math.floor(ud / (2 * E.blockMins(S)))} ${Math.floor(ud / (2 * E.blockMins(S))) === 1 ? 'block' : 'blocks'} out and you will not be back in time.`];
+  if (cmd.t === 'outside' && (night || ud <= 120)) return night ? ['It is dark out there', 'Nights are when they hunt, and they hit harder in the dark. Out in the open there are no walls between you and them.'] : ['Almost dark', `Dark falls in ${fmt(ud)}. Anything further than ${Math.floor(ud / (2 * E.blockMins(S)))} ${Math.floor(ud / (2 * E.blockMins(S))) === 1 ? 'block' : 'blocks'} out and you will not be back in time.`];
   if (cmd.t === 'sleep') { const weak = Object.values(S.def).filter((d) => d.hp < 20 && d.n !== 'Fence'); if (weak.length && (night || ud <= (cmd.nap ? 60 : 480))) return ['Weak barricades', `Your ${weak.map((d) => `${d.n.toLowerCase()} (${d.hp})`).join(' and ')} ${weak.length === 1 ? 'is' : 'are'} close to breaking. If one gives way while you sleep, something climbs in.`]; }
   if (cmd.t === 'travel') {
     const p = E.pathTo(S, cmd.x, cmd.y) || [], mins = (p.mins || 0) + (S.loc.k === 'cabin' ? 2 : 0);
@@ -553,7 +553,7 @@ function renderTut() {
 }
 const HOWTO = [
   ['The goal', 'Survive as many nights as you can. Score comes from days survived, kills, places found, buildings and skill levels.'],
-  ['Day and night', 'Daytime (06:00–20:00) is for going out. From 21:00 to 05:00 zombies attack your cabin every hour. Be home before dark, or hole up in a shelter.'],
+  ['Day and night', 'Daytime (06:00–20:00) is for going out. From 21:00 to 05:00 zombies attack every hour, wherever you spend the night: your cabin, or the shelter or outpost you hole up in (then your cabin is left alone). Be behind walls before dark.'],
   ['The top bar', 'Heart = health, fork = food, lightning = energy, bag = weight carried. They turn red when low, and you get a warning when one gets dangerous.'],
   ['Food and energy', 'Food drops all the time. At 0 you lose health until you eat. Energy drops while awake. Below 50 all your skills get weaker, and at 0 you lose health. Sleep fixes energy.'],
   ['Your cabin', 'Barricade the door and windows with planks and nails. Build a sawbench (logs into planks), workbench, fence or stone wall, lookout, reinforced door and shutters. The pantry holds 40 food; a food storage on your land adds 150. The Cabin tab lists all your land and fences.'],
@@ -1004,6 +1004,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['0.8.1', 'Night attacks only hit the place where you spend the night. Holed up in a shelter or outpost, your cabin, fences and crops are left alone. Out in the open, nothing gets attacked, but the woods are full of them.'],
   ['0.8', 'The woods got a real layout: villages and small towns at road crossings (each shop at most once per village), dirt tracks leading off the road to farms and homesteads, and much more open meadow. New: houses with up to 9 rooms; big rooms like a garage or basement take a few searches (33%, 66%, done). Search everything searches a whole place in one tap and stops if something happens. Loot gets better further out: tools, weapons and first aid kits only turn up 5+ blocks from the cabin, and every 8 blocks gives an extra item per search. Outposts: turn a shelter into an outpost (4 planks, 2 nails) to get a stronger barricade, a stash, and a place you can hole up any time (max 3). Map: a yellow ring shows where you are, lighter squares are one step away, forests have a texture instead of an outline, your dropped bag shows as a bag. Your map starts fresh after this update; your cabin, land, stash and skills stay.'],
   ['0.7.3', 'Finding the bike is clearer: a big pop-up when you find it, a green bike icon at the top, a note in the Bag tab saying what it does, and "by bike" in the bottom bar.'],
   ['0.7.2', 'Nap 1h: rest for an hour during the day (06:00 to 18:00) to get some energy back. The Log tab on phones now stops right above the bottom bar, and the log on desktop is taller.'],
