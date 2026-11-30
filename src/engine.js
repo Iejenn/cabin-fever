@@ -251,7 +251,7 @@ const Engine = (() => {
     storage: { n: 'Food storage', cost: { plank: 10, nails: 6 }, d: 'Room for 150 more food items in your pantry. Keep it fenced, or the dead help themselves.' },
   };
   const PANTRY = 40, STORAGE = 150;
-  const pantryCap = (s) => PANTRY + (s.up && s.up.cellar ? 30 : 0) + STORAGE * Object.values(s.claims || {}).filter((cl) => cl.use === 'storage').length;
+  const pantryCap = (s) => PANTRY + (s.up && s.up.cellar ? 30 : 0) + STORAGE * Object.values(s.claims || {}).filter((cl) => cl.use === 'storage' && (cl.home || '0,0') === homeKey(s)).length;
   const pantryUsed = (s) => s.stash.filter((i) => ITEMS[i.id].k === 'food').reduce((a, i) => a + i.n, 0);
   // add food to the stash, but only as much as the pantry holds; returns how many did not fit
   const toPantry = (s, id, n) => { if (ITEMS[id].k !== 'food') { add(s.stash, id, n); return 0; } const room = Math.max(0, pantryCap(s) - pantryUsed(s)), k = Math.min(room, n); if (k) add(s.stash, id, k); return n - k; };
@@ -261,7 +261,30 @@ const Engine = (() => {
   };
   // what you get for demolishing a place, by kind of place
   const DEMO = { built: [['nails', 4], ['scrap', 2], ['plank', 3]], pines: [['log', 4]], stone: [['stone', 4], ['scrap', 1]] };
-  const isBase = (s, x, y) => (!x && !y) || !!(s.claims && s.claims[key(x, y)]);
+  const homeKey = (s) => s.home || '0,0';
+  const homeXY = (s) => homeKey(s).split(',').map(Number);
+  const isCabinAt = (s, x, y) => (!x && !y) || !!(s.world[key(x, y)] && s.world[key(x, y)].cabin);
+  const allBases = (s) => ['0,0', ...Object.keys(s.world).filter((k) => s.world[k].cabin)];
+  const newBase = () => ({ def: { door: { n: 'Door', hp: 60, max: 100 }, front: { n: 'Front window', hp: 40, max: 80 }, back: { n: 'Back window', hp: 40, max: 80 } }, stash: [], up: {}, crew: [] });
+  // make base k the active one (put the current one away first)
+  function swapBase(s, k) {
+    const cur = homeKey(s); if (k === cur) return;
+    const wc = s.world[cur] = s.world[cur] || { by: 'you', day: 1, u: 0 };
+    wc.base = { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [] };
+    const wn = s.world[k], b = wn.base || newBase(); delete wn.base;
+    s.def = b.def; s.stash = b.stash; s.up = b.up; s.crew = b.crew || []; s.home = k;
+  }
+  // run fn with base k active, then switch back
+  function withBase(s, k, fn) { const was = homeKey(s); swapBase(s, k); try { fn(); } finally { swapBase(s, was); } }
+  // the data of any base, active or not (for the map and the land overview)
+  const baseOf = (s, k) => k === homeKey(s) ? { def: s.def, stash: s.stash, up: s.up, crew: s.crew || [] } : (s.world[k] && s.world[k].base) || null;
+  const baseName = (s, k = homeKey(s)) => k === '0,0' ? "Walt's cabin" : `Your cabin, ${where(...k.split(',').map(Number)).replace(' of the cabin', '')}`;
+  const isBase = (s, x, y) => isCabinAt(s, x, y) || !!(s.claims && s.claims[key(x, y)]);
+  // which base a square of land belongs to: the cabin next to it, or the base of the land next to it
+  function homeOfLand(s, x, y) {
+    for (const [dx, dy] of Object.values(DIRS)) { const nx = x + dx, ny = y + dy; if (isCabinAt(s, nx, ny)) return key(nx, ny); const cl = s.claims && s.claims[key(nx, ny)]; if (cl) return cl.home || '0,0'; }
+    return homeKey(s);
+  }
   const nextToBase = (s, x, y) => Object.values(DIRS).some(([dx, dy]) => isBase(s, x + dx, y + dy));
   function claimable(s, x, y) {
     if (isBase(s, x, y) || !nextToBase(s, x, y)) return false;
@@ -431,10 +454,10 @@ const Engine = (() => {
 
   function newGame(mode = 'survivor', runSeed = Math.random().toString(36).slice(2, 10)) {
     const s = {
-      v: 3, mig: 3, mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
+      v: 3, mig: 4, home: '0,0', mode, rs: runSeed, rc: 0, t: START_T, acc: 0,
       def: { door: { n: 'Door', hp: 45, max: 100 }, front: { n: 'Front window', hp: 25, max: 80 }, back: { n: 'Back window', hp: 25, max: 80 } },
       up: {}, stash: [{ id: 'beans', n: 2 }, { id: 'plank', n: 4 }, { id: 'nails', n: 4 }, { id: 'bandage', n: 1 }, { id: 'whiskey', n: 1 }],
-      world: {}, loc: { k: 'cabin' }, combat: null, dead: null, deaths: 0, night: null, log: [],
+      world: {}, loc: { k: 'cabin', x: 0, y: 0 }, combat: null, dead: null, deaths: 0, night: null, log: [],
       char: { name: 'You', hp: 100, food: 70, en: 90, eacc: 0, weapon: 'hatchet', inv: [{ id: 'hatchet', n: 1 }], kills: 0, found: 0, sk: { combat: 0, stealth: 0, scavenging: 0, carpentry: 0, survival: 0, cooking: 0 } },
     };
     s.world[key(0, 0)] = { by: 'you', day: 1, u: 0 };
@@ -458,6 +481,7 @@ const Engine = (() => {
 
   // One night attack, every hour from 21:00 to 05:00. Gets stronger every day.
   function wave(s, ev, rng, opt) {
+    if (!s.night) s.night = { snap: {}, lsnap: {}, raided: false, lost: 0 };
     const day = dayOf(s.t - 360); let dmg = opt ? opt.dmg : rint(rng, 2, 5) + Math.floor(threat(day));
     if (!opt && isBlood(day)) dmg *= 2;
     // keeping watch: the attack comes, and you decide how to meet it (see 'defend')
@@ -480,6 +504,7 @@ const Engine = (() => {
     if (!atBase) return;
     if (s.up.lookout) dmg = Math.round(dmg * 0.75);
     for (const [k, cl] of Object.entries(s.claims || {})) {
+      if ((cl.home || '0,0') !== homeKey(s)) continue;
       const here = s.loc.k === 'woods' && key(s.loc.x, s.loc.y) === k && !s.dead;
       if (cl.fence && cl.fence.hp > 0) { const was = cl.fence.hp; cl.fence.hp = Math.max(0, was - Math.round(dmg * 0.35)); if (!cl.fence.hp && here) ev.push(['bad', 'The fence around you gives way!']); }
       else { if (LAND[cl.use] && rng() < 0.35) cl.trampled = true; if (here && !s.combat && rng() < 0.5) spawnEnemy(s, ev, rng, 1 + Math.floor(dayOf(s.t) / 3), true, 'Something walks straight onto your land. '); }
@@ -502,7 +527,7 @@ const Engine = (() => {
   }
 
   // ---- People. From day 8, strangers sometimes knock while you are home. Help them, trade, turn them away,
-  // or (with a free bed) ask them to join. People who join live at Walt's cabin, eat 1 food a day, and pull their weight.
+  // or (with a free bed) ask them to join. People who join live at the cabin where they joined, eat 1 food a day, and pull their weight.
   const ROLES = {
     guard: { n: 'Guard', d: 'Night attacks on the cabin hit 15% softer, and break-ins while you are out get fought off.' },
     farmer: { n: 'Farmer', d: 'Every farm and orchard gives 2 more each morning.' },
@@ -537,7 +562,7 @@ const Engine = (() => {
     if (kind === 'shady' && b(s, 'survival') >= 3) ev.push(['info', 'Something about this one is off. Their eyes keep going to your stash.']);
   }
   function joinChance(s, v) { return v.kind === 'shady' ? 0.9 : v.kind === 'survivor' ? 0.65 : v.helped ? 0.8 : 0.2; }
-  // every morning at Walt's cabin: people eat, work, and sometimes leave
+  // every morning at each cabin: people eat, work, and sometimes leave
   function crewDawn(s, ev, rng) {
     const crew = s.crew || []; if (!crew.length) return;
     for (const p of crew.slice()) {
@@ -670,9 +695,9 @@ const Engine = (() => {
     if ((today - 1) % 28 === 21) ev.push(['alert', 'Winter is here. Snow slows you down, lakes are frozen, and every night costs a log for the fire.']);
     if ((today - 1) % 28 === 0 && today > 1) ev.push(['good', 'The snow is melting. Winter is over; the lakes and fields wake up.']);
     if (w !== 'clear' && w !== 'snow') { ev.push(['info', `Weather today: ${WEATHER[w].n.toLowerCase()}. ${WEATHER[w].d}`]); tip(s, ev, 'wx', 'Weather changes every day. Rain: fewer encounters, slower walking, better fishing. Fog: easier sneaking, fewer encounters.'); }
+    if (s.watch) { s.watch = null; ev.push(['good', 'First light. Whatever was at the walls drifts back into the trees.']); }
     if (s.events) { const gone = s.events.filter((q) => q.until < today); if (gone.length) { s.events = s.events.filter((q) => q.until >= today); ev.push(['info', `The ${gone.map((q) => EVENTS[q.kind].n.toLowerCase()).join(' and the ')} you heard about: too late now, someone else got there first.`]); } }
     if (s.gifts) { for (const g of s.gifts.filter((q) => q.day <= today)) { toPantry(s, g.id, g.n); ev.push(['good', `On the porch this morning: ${g.n}× ${ITEMS[g.id].n.toLowerCase()} and a note from ${g.from}. "Thank you."`]); } s.gifts = s.gifts.filter((q) => q.day > today); }
-    crewDawn(s, ev, rng);
     s.watching = false;
     const n = s.night;
     if (n) {
@@ -685,14 +710,19 @@ const Engine = (() => {
     }
     s.night = null;
     // harvest: farms and orchards fill the stash every morning, unless the crops got trampled
-    for (const [k, cl] of Object.entries(s.claims || {})) {
-      const U = LAND[cl.use]; if (!U) continue; const [x, y] = k.split(',').map(Number);
+    for (const [k, cl] of Object.entries(s.claims || {})) withBase(s, cl.home || '0,0', () => harvest(s, ev, k, cl));
+    // people at each cabin; with more than one cabin, say which one
+    for (const k of allBases(s)) { const n0 = ev.length; withBase(s, k, () => crewDawn(s, ev, rng)); if (allBases(s).length > 1) for (let i = n0; i < ev.length; i++) ev[i] = [ev[i][0], `${baseName(s, k)}: ${ev[i][1]}`]; }
+  }
+  function harvest(s, ev, k, cl) {
+    {
+      const U = LAND[cl.use]; if (!U) return; const [x, y] = k.split(',').map(Number);
       if (!U.crop) {
         // food storage: if something got in, it ate some of your food
         if (cl.trampled) { cl.trampled = false; let lost = 0; for (const it of s.stash.slice()) if (ITEMS[it.id].k === 'food' && lost < 6) { const m = Math.min(it.n, 6 - lost); remove(s.stash, it.id, m); lost += m; } if (lost) ev.push(['bad', `Something got into your food storage last night: ${lost} food gone. Fence it.`]); }
-        continue;
+        return;
       }
-      if (isWinter(dayOf(s.t))) { cl.trampled = false; continue; }
+      if (isWinter(dayOf(s.t))) { cl.trampled = false; return; }
       if (cl.trampled) { cl.trampled = false; ev.push(['bad', `Your ${U.n.toLowerCase()} got trampled in the night. No harvest today. A fence would have helped.`]); }
       else { const Y = U.yield + (s.up.barrel ? 1 : 0) + 2 * crewOf(s, 'farmer'); const over = toPantry(s, U.crop, Y), got = Y - over; ev.push([got ? 'good' : 'bad', `Harvest from your ${U.n.toLowerCase()}: ${got} ${U.crop === 'potato' ? 'potatoes' : 'apples'} into the pantry${over ? `, ${over} spoiled because the pantry is full` : ''}.`]); }
     }
@@ -904,8 +934,20 @@ const Engine = (() => {
   }
   // step 3 (v0.8): the woods got villages, dirt tracks and houses, so old map squares no longer match.
   // Forget the map, but keep your land, the square you stand on, your dropped bag and your bike.
+  function migrate4(s) {
+    if (s.mig >= 4) return s;
+    s.home = s.home || '0,0';
+    for (const [k, w] of Object.entries(s.world || {})) {
+      if (!w.cabin || w.base || k === s.home) continue;
+      const b = newBase(), p = w.sh ? w.sh.hp / w.sh.max : 0.5; for (const d of Object.values(b.def)) d.hp = Math.round(d.max * p);
+      b.stash = (w.post && w.post.stash) || []; w.base = b; delete w.post; delete w.sh;
+      if (s.loc && s.loc.hole && key(s.loc.x, s.loc.y) === k) { swapBase(s, k); s.loc = { k: 'cabin', x: s.loc.x, y: s.loc.y }; }
+    }
+    if (s.loc && s.loc.k === 'cabin' && s.loc.x === undefined) { s.loc.x = 0; s.loc.y = 0; }
+    s.mig = 4; return s;
+  }
   function migrate3(s) {
-    if (s.mig >= 3) return s;
+    if (s.mig >= 3) return migrate4(s);
     const keep = {}, L = s.loc;
     for (const [k, w] of Object.entries(s.world || {})) {
       const [x, y] = k.split(',').map(Number);
@@ -917,7 +959,7 @@ const Engine = (() => {
     s.world = keep; if (L && L.hole && !SHELTERS.includes(tileAt(L.x, L.y).type)) L.hole = false;
     if (L && L.hole) keep[key(L.x, L.y)].sh = { hp: 30, max: 90 };
     s.log = (s.log || []).concat([{ c: 'alert', t: 'Update: the woods have changed. There are villages along the roads now, dirt tracks to farms, and houses with many rooms. Your map starts fresh; your cabin, land, stash and skills are all still yours.' }]).slice(-80);
-    s.mig = 3; return s;
+    s.mig = 3; return migrate4(s);
   }
   function resolve(state, cmd) {
     const s = migrate(clone(state)); const ev = []; const rng = srng(s.rs, s.rc++); s.stats = s.stats || {};
@@ -945,7 +987,7 @@ const Engine = (() => {
         if (L.hole) return fail('Leave the shelter first.');
         const w = weight(c.inv); if (w > CAP) return fail(`You are hauling ${w}/${CAP} kg. Drop something first.`);
         const path = pathTo(s, cmd.x, cmd.y); if (!path || !path.length) return fail('You can only travel over ground you have discovered.');
-        if (L.k === 'cabin') { s.loc = { k: 'woods', x: 0, y: 0 }; tick(s, 2, ev, rng); if (s.dead) break; }
+        if (L.k === 'cabin') { s.loc = { k: 'woods', x: L.x || 0, y: L.y || 0 }; tick(s, 2, ev, rng); if (s.dead) break; }
         const T = tileAt(cmd.x, cmd.y);
         ev.push(['move', `You ${L.car ? 'drive' : 'set off'} for ${tname(T)}${T.type === 'cabin' ? '' : ', ' + where(cmd.x, cmd.y).toLowerCase()}. ${path.length} ${path.length === 1 ? 'block' : 'blocks'}.`]);
         let done = 0;
@@ -960,7 +1002,7 @@ const Engine = (() => {
       }
       case 'search': case 'room': case 'searchall': {
         if (L.hole) return fail('Leave the shelter first.');
-        if (L.k !== 'woods' || (!L.x && !L.y)) return fail('Nothing to search here but your conscience.');
+        if (L.k !== 'woods' || isCabinAt(s, L.x, L.y)) return fail('Nothing to search here but your conscience.');
         const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)]; w.r = w.r || {};
         if (w.u >= T.s) return fail('Picked clean. You got here first, and you were thorough.');
         // the next room to search: unfinished, and no known noise unless you already started it
@@ -1033,7 +1075,7 @@ const Engine = (() => {
         const k = key(tx, ty), T = tileAt(tx, ty); s.claims = s.claims || {}; const cl = s.claims[k];
         if (cmd.t === 'claim') {
           if (!claimable(s, L.x, L.y)) return fail('You can only claim searched-out land right next to your cabin or your other land.');
-          s.claims[k] = { use: 'wild', fence: null }; tick(s, 15, ev, rng);
+          s.claims[k] = { use: 'wild', fence: null, home: homeOfLand(s, L.x, L.y) }; tick(s, 15, ev, rng);
           ev.push(['good', `You claim ${tname(T)}. Hammer in a stake, scratch your name on it. Mine.`]); break;
         }
         if (!cl) return fail('This is not your land.');
@@ -1158,7 +1200,7 @@ const Engine = (() => {
           if (v.kind === 'trader') return fail('Traders keep moving.');
           if (beds(s) <= (s.crew || []).length) return fail(beds(s) ? 'Every bed is taken. Build more bunks first.' : 'You have no bed to offer. Build bunk beds first (Cabin → Build).');
           s.visitor = null;
-          if (rng() < joinChance(s, v)) { s.crew = (s.crew || []).concat([{ n: name, role: v.role, day: dayOf(s.t), shady: v.kind === 'shady' || undefined }]); ev.push(['good', `${name} moves in at Walt's cabin. ${ROLES[v.role].n}: ${ROLES[v.role].d}`]); }
+          if (rng() < joinChance(s, v)) { s.crew = (s.crew || []).concat([{ n: name, role: v.role, day: dayOf(s.t), shady: v.kind === 'shady' || undefined }]); ev.push(['good', `${name} moves in at ${homeKey(s) === '0,0' ? "Walt's cabin" : 'your cabin'}. ${ROLES[v.role].n}: ${ROLES[v.role].d}`]); }
           else ev.push(['info', `${name} thinks about it, then shakes their head. "Thanks, but I go alone."`]);
           break;
         }
@@ -1204,8 +1246,8 @@ const Engine = (() => {
         sitePay(s, w, step.cost); unequipIfGone(c); tire(s, 15); gain(s, ev, 'carpentry', 8); tick(s, 120, ev, rng); if (s.dead) break;
         w.site = (w.site || 0) + 1; ev.push(['good', `${step.n} done (${w.site}/3). ${step.d}`]);
         if (w.site >= CABIN_STEPS.length) {
-          delete w.site; w.cabin = true; w.post = { stash: (w.ground || []).splice(0) }; w.body = false; w.sh = { hp: 120, max: 250 };
-          ev.push(['good', 'Your own cabin. Small, crooked, and yours. Go inside any time; at night they come for you here, and Walt\'s cabin is left alone.']);
+          delete w.site; w.cabin = true; w.base = newBase(); w.base.stash = (w.ground || []).splice(0); w.body = false;
+          ev.push(['good', 'Your own cabin. Small, crooked, and yours: its own door and windows to barricade, its own stash, upgrades and land to claim, and beds for people once you build bunks. At night they come for you wherever you are; the other cabins are left alone.']);
         } else ev.push(['info', `Next: ${CABIN_STEPS[w.site].n}, ${costText(CABIN_STEPS[w.site].cost)}. Tip: drop materials here on earlier trips, they count.`]);
         break;
       }
@@ -1236,12 +1278,13 @@ const Engine = (() => {
       }
       case 'outside': {
         if (L.k !== 'cabin') return fail('You are already outside.');
-        s.loc = { k: 'woods', x: 0, y: 0 }; peek(s, 0, 0); tick(s, 2, ev, rng);
+        { const [hx, hy] = [L.x || 0, L.y || 0]; s.loc = { k: 'woods', x: hx, y: hy }; peek(s, hx, hy); } tick(s, 2, ev, rng);
         ev.push(['move', isNight(s.t) ? 'You open the door into the dark. Every tree has a shape behind it.' : 'You step out onto the porch. The wind chime tinkles. Nothing else moves. Yet.']); break;
       }
       case 'inside': {
-        if (L.k !== 'woods' || L.x || L.y) return fail('The cabin is not here.');
-        s.loc = { k: 'cabin' }; tick(s, 2, ev, rng); ev.push(['move', 'You slip inside and drop the latch.']); break;
+        if (L.k !== 'woods' || L.hole || L.car || !isCabinAt(s, L.x, L.y)) return fail('The cabin is not here.');
+        swapBase(s, key(L.x, L.y)); s.loc = { k: 'cabin', x: L.x, y: L.y };
+        tick(s, 2, ev, rng); ev.push(['move', 'You slip inside and drop the latch.']); break;
       }
       case 'barricade': {
         if (L.k !== 'cabin') return fail('Barricading is an indoor job.');
@@ -1383,10 +1426,11 @@ const Engine = (() => {
         if (!s.dead || s.dead.final) return fail('There is no coming back from this one.');
         // Survivor and Scavenger pick where to wake up: Walt's cabin, one of your own cabins, or an outpost
         const at = cmd.at && s.world[cmd.at];
-        if (cmd.at && !(at && at.post)) return fail('You can only wake up at Walt\'s cabin, your own cabins or your outposts.');
+        if (cmd.at && !(at && (at.post || at.cabin))) return fail('You can only wake up at Walt\'s cabin, your own cabins or your outposts.');
         s.dead = null; c.hp = 60; c.food = Math.max(c.food, 40); c.en = Math.max(c.en, 60);
-        if (at) { const [x, y] = cmd.at.split(',').map(Number); s.loc = { k: 'woods', x, y, hole: true }; at.sh = at.sh || { hp: 30, max: 90 }; ev.push(['info', `You come to on the floor of your ${at.cabin ? 'cabin' : 'outpost'}, ${where(x, y).toLowerCase()}, hours later. You do not remember getting here. Best not to ask.`]); }
-        else { s.loc = { k: 'cabin' }; ev.push(['info', 'You come to on the cabin floor, hours later. You do not remember getting here. Best not to ask.']); }
+        if (at && at.cabin) { const [x, y] = cmd.at.split(',').map(Number); swapBase(s, cmd.at); s.loc = { k: 'cabin', x, y }; ev.push(['info', `You come to on the floor of your cabin, ${where(x, y).toLowerCase()}, hours later. You do not remember getting here. Best not to ask.`]); }
+        else if (at) { const [x, y] = cmd.at.split(',').map(Number); s.loc = { k: 'woods', x, y, hole: true }; at.sh = at.sh || { hp: 30, max: 90 }; ev.push(['info', `You come to on the floor of your outpost, ${where(x, y).toLowerCase()}, hours later. You do not remember getting here. Best not to ask.`]); }
+        else { swapBase(s, '0,0'); s.loc = { k: 'cabin', x: 0, y: 0 }; ev.push(['info', 'You come to on the cabin floor, hours later. You do not remember getting here. Best not to ask.']); }
         tick(s, 360, ev, rng);
         break;
       }
@@ -1415,7 +1459,7 @@ const Engine = (() => {
     if (s.dead) {
       if (!s.dead.final) {
         a("Wake up at Walt's cabin", { t: 'respawn' }, 'main');
-        for (const [k, w] of Object.entries(s.world)) if (w.post) { const [x, y] = k.split(',').map(Number); a(`Wake up at your ${w.cabin ? 'cabin' : 'outpost'} · ${where(x, y).replace(' of the cabin', '')}`, { t: 'respawn', at: k }, 'main'); }
+        for (const [k, w] of Object.entries(s.world)) if (w.post || w.cabin) { if (k === '0,0') continue; const [x, y] = k.split(',').map(Number); a(`Wake up at your ${w.cabin ? 'cabin' : 'outpost'} · ${where(x, y).replace(' of the cabin', '')}`, { t: 'respawn', at: k }, 'main'); }
       }
       return A;
     }
@@ -1443,11 +1487,11 @@ const Engine = (() => {
       return A;
     }
     if (L.k === 'woods') {
-      { const T = tileAt(L.x, L.y), h = hourOf(s.t); const w0 = s.world[key(L.x, L.y)]; if (w0 && w0.cabin) a('Go into your cabin', { t: 'holeup' }, 'main', 'here'); else if (w0 && w0.post) a('Go into your outpost', { t: 'holeup' }, 'main', 'here'); else if (SHELTERS.includes(T.type) && (h >= 18 || h < 6)) a('Hole up here for the night', { t: 'holeup' }, 'main', 'here'); }
+      { const T = tileAt(L.x, L.y), h = hourOf(s.t); const w0 = s.world[key(L.x, L.y)]; if (w0 && w0.cabin) { /* your cabin: 'Go inside' */ } else if (w0 && w0.post) a('Go into your outpost', { t: 'holeup' }, 'main', 'here'); else if (SHELTERS.includes(T.type) && (h >= 18 || h < 6)) a('Hole up here for the night', { t: 'holeup' }, 'main', 'here'); }
       for (const d of ['n', 'w', 'e', 's']) a({ n: 'North', w: 'West', e: 'East', s: 'South' }[d], { t: 'move', dir: d }, 'dir');
       if (L.car) { a('Get out of the car', { t: 'carout' }, 'main', 'here'); return A; }
       if (s.car && s.car.x === L.x && s.car.y === L.y) { a(`Drive · fuel ${s.car.fuel}/${TANK}`, { t: 'carin' }, s.car.fuel ? 'main' : 'muted', 'here'); if (s.car.fuel < TANK) a('Pour in a gas can (+20 blocks)', { t: 'fuel' }, has(s.char.inv, 'gascan') ? '' : 'muted', 'here'); }
-      if (!L.x && !L.y) a('Go inside', { t: 'inside' }, 'main');
+      if (isCabinAt(s, L.x, L.y)) a('Go inside', { t: 'inside' }, 'main');
       else {
         const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)];
         const left = T.rooms.filter((r) => roomLeft(w, r) && (r.ev !== 'noise' || (w.r && w.r[r.i]))).length;
@@ -1492,7 +1536,7 @@ const Engine = (() => {
     const timeLine = night ? 'It is dark. They are out there.' : ud <= 120 ? `Dark in ${ud >= 60 ? Math.floor(ud / 60) + 'h ' : ''}${ud % 60 ? (ud % 60) + 'm' : ''}`.trim() + '.' : `Daylight. Dark falls at 20:00.`;
     if (L.k === 'cabin') {
       const weak = Object.values(s.def).filter((d) => d.hp < 30).map((d) => d.n.toLowerCase());
-      return { title: "Walt's cabin", sub: 'Home · your only defence', lines: ['One room, a wood stove, a couch that smells like Walt, and three ways in: the door and two windows.', weak.length ? `Weak spots: ${weak.join(', ')}.` : 'The barricades look solid. For now.', timeLine].concat(s.char.en < 25 ? ['You can barely keep your eyes open. Everything you do, you do worse.'] : []) };
+      return { title: baseName(s), sub: homeKey(s) === '0,0' ? 'Home · your only defence' : 'Your own cabin', lines: [homeKey(s) === '0,0' ? 'One room, a wood stove, a couch that smells like Walt, and three ways in: the door and two windows.' : 'Planks you sawed yourself, nails you dug out of other people\'s garages. Three ways in: the door and two windows.', weak.length ? `Weak spots: ${weak.join(', ')}.` : 'The barricades look solid. For now.', timeLine].concat(s.char.en < 25 ? ['You can barely keep your eyes open. Everything you do, you do worse.'] : []) };
     }
     const T = tileAt(L.x, L.y); const w = s.world[key(L.x, L.y)] || {};
     if (L.hole) return { title: w.cabin ? 'Your cabin' : T.n, sub: `${w.cabin ? 'Inside' : 'Holed up'} · ${where(L.x, L.y)}`, lines: [`Your barricade: ${w.sh.hp}/${w.sh.max}. If it breaks, something comes in.`, 'They come for you here tonight. Your cabin and land are left alone.', timeLine] };
@@ -1506,5 +1550,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.1.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.2.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

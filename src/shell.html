@@ -610,7 +610,7 @@ function sky(st) {
   g += `<rect x="${cx - 10}" y="${cy + 78}" width="${cw + 20}" height="6" fill="${roof}"/>`;
   if (st.up.garden) for (let i = 0; i < 6; i++) g += `<path d="M${cx - 80 + i * 10} 232q2 -10 6 -12" stroke="#6f8f4a" stroke-width="3" fill="none"/>`;
   if (D.fence) { const ok = D.fence.hp > 0; for (let i = 0; i < 16; i++) { const x = cx - 110 + i * 25; if (!ok && i % 3 === 1) continue; g += `<rect x="${x}" y="${ok || i % 2 ? 200 : 214}" width="7" height="${ok || i % 2 ? 36 : 22}" fill="${roof}"/>`; } if (ok) g += `<rect x="${cx - 112}" y="210" width="400" height="5" fill="${roof}"/>`; }
-  if (!inside && !st.dead && st.loc.k === 'woods' && !st.loc.x && !st.loc.y) g += `<circle cx="${cx + 120}" cy="${cy + 52}" r="5" fill="${night ? '#ccc' : '#222'}"/><rect x="${cx + 116}" y="${cy + 57}" width="8" height="20" rx="3" fill="${night ? '#ccc' : '#222'}"/>`;
+  if (!inside && !st.dead && st.loc.k === 'woods' && E.key(st.loc.x, st.loc.y) === E.homeKey(st)) g += `<circle cx="${cx + 120}" cy="${cy + 52}" r="5" fill="${night ? '#ccc' : '#222'}"/><rect x="${cx + 116}" y="${cy + 57}" width="8" height="20" rx="3" fill="${night ? '#ccc' : '#222'}"/>`;
   if (U.alarm) { g += `<path d="M${cx - 112} 206q200 10 400 0" stroke="#999" stroke-width="1.5" fill="none"/>`; for (let i = 0; i < 9; i++) g += `<rect x="${cx - 100 + i * 44}" y="${207 + (i % 2) * 2}" width="5" height="7" fill="#aab"/>`; }
   if (!night && st.crew && st.crew.length) st.crew.slice(0, 4).forEach((p, i) => { const x = cx + 20 + i * 18, col = ['#7a3b2e', '#2e4a7a', '#4a6a2e', '#6a4a7a'][i]; g += `<circle cx="${x}" cy="${cy + 60}" r="5" fill="#2a211a"/><rect x="${x - 5}" y="${cy + 65}" width="10" height="16" rx="3" fill="${col}"/>`; });
   if (winter) g += `<polygon points="${cx - 16},${cy + 2} ${cx + cw / 2},${cy - 52} ${cx + cw + 16},${cy + 2} ${cx + cw + 4},${cy - 4} ${cx + cw / 2},${cy - 44} ${cx - 4},${cy - 4}" fill="#eef2f4" opacity=".9"/><rect y="226" width="1200" height="14" fill="#e6ebee" opacity=".85"/>`;
@@ -893,7 +893,7 @@ function renderDock(A) {
     row = btn('Sleep 8h', { t: 'sleep' }, 'main') + (dawn > 0 && dawn <= 720 ? btn('Until 06:00', { t: 'sleep', until: 'dawn' }, 'main') : btn('Nap 1h', { t: 'sleep', nap: true })) + (dark ? btn('Watch 1h', { t: 'watch' }) : '') + btn(S.world[E.key(L.x, L.y)].cabin ? 'Outside' : 'Leave', { t: 'leavehole' });
     info = `<span class="${sh.hp < 20 ? 'warn' : ''}">${S.world[E.key(L.x, L.y)].cabin ? 'Your cabin' : 'Holed up'} · barricade ${sh.hp}/${sh.max}</span><span>${night ? 'Night' : `Dark in ${fmt(ud)}`}</span>`;
   } else {
-    const d = Math.abs(L.x) + Math.abs(L.y), hp_ = E.pathTo(S, 0, 0), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = !L.x && !L.y;
+    const [hx, hy] = E.homeXY(S), d = Math.abs(L.x - hx) + Math.abs(L.y - hy), hp_ = E.pathTo(S, hx, hy), mins = hp_ ? hp_.mins : d * E.blockMins(S), home = E.isCabinAt(S, L.x, L.y);
     const late = !night && mins + 20 > ud;
     info = home ? `<span>On the porch</span><span class="${night ? 'warn' : ''}">${night ? 'It is night' : `Dark in ${fmt(ud)}`}</span>`
       : `<span class="${late || night ? 'warn' : ''}">Home ${d} ${d === 1 ? 'block' : 'blocks'} · ~${fmt(mins)}${c.bike ? ' by bike' : ''}</span><span class="${late || night ? 'warn' : ''}">${night ? 'It is night' : `dark in ${fmt(ud)}`}</span>`;
@@ -902,7 +902,7 @@ function renderDock(A) {
     if (L.car) { row += btn('Get out', { t: 'carout' }, 'main'); info = `<span>In the car · fuel ${S.car.fuel}/${E.TANK}</span><span class="${night ? 'warn' : ''}">${night ? 'It is night' : `Dark in ${fmt(ud)}`}</span>`; }
     else if (home) row += btn('Inside', { t: 'inside' }, 'main');
   }
-  $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole && ((!L.x && !L.y) || L.car) ? ' move' : ''}">${row}</div>`;
+  $('dockin').innerHTML = `<div class="info">${info}</div><div class="row1${!S.dead && !S.combat && L.k === 'woods' && !L.hole && (E.isCabinAt(S, L.x, L.y) || L.car) ? ' move' : ''}">${row}</div>`;
 }
 
 // --- cabin tab: compact, foldable sections with a one-line summary each
@@ -920,7 +920,8 @@ function renderCabin(A) {
   const inside = S.loc.k === 'cabin' && !S.dead && !S.combat;
   const pu = E.pantryUsed(S), pc = E.pantryCap(S);
   const res = `<span class="${pu >= pc ? 'full' : ''}">Pantry <b>${pu}/${pc}</b></span>` + ['log', 'plank', 'nails', 'scrap', 'stone', 'seeds'].map((id) => { const n = cnt(id); return (n || ['log', 'plank', 'nails', 'scrap'].includes(id)) ? `<span class="${n ? '' : 'zero'}">${esc(E.ITEMS[id].n.replace(' packet', 's').replace(' metal', ''))} <b>${n}</b></span>` : ''; }).join('');
-  let h = recentHtml() + `<div class="cabhead"><h2>Walt's cabin</h2>${inside ? '' : '<span class="away">You are away</span>'}</div><div class="res">${res}</div>`;
+  const others = E.allBases(S).filter((k) => k !== E.homeKey(S));
+  let h = recentHtml() + `<div class="cabhead"><h2>${esc(E.baseName(S))}</h2>${inside ? '' : '<span class="away">You are away</span>'}</div>${others.length ? `<p class="note" style="margin:0 0 6px">This tab shows the cabin you were last inside. Go into another cabin to manage it.</p>` : ''}<div class="res">${res}</div>`;
 
   // barricades
   const weak = Object.values(S.def).filter((d) => d.hp < 20);
@@ -943,7 +944,7 @@ function renderCabin(A) {
       const [x, y] = k.split(',').map(Number), f = cl.fence; let acts = '';
       if (!f) { need++; acts = btn('Fence', { t: 'fencebuild', x, y }, `sm${here && canAfford(F.wood.cost) ? '' : ' muted'}`, ` title="Wooden fence: ${costTxt(F.wood.cost)}"`); }
       else { if (f.hp / f.max < 0.5) need++; if (f.hp < f.max) acts += btn('Fix', { t: 'fencefix', x, y }, `sm${here && canAfford(F[f.tier].fix) ? '' : ' muted'}`, ` title="Repair: ${costTxt(F[f.tier].fix)}"`); if (f.tier === 'wood') acts += btn('Stone', { t: 'fencebuild', x, y }, `sm${here && canAfford(F.stone.cost) ? '' : ' muted'}`, ` title="Stone wall: ${costTxt(F.stone.cost)}"`); }
-      body += `<div class="crow land"><span>${esc(LAND_NAME[cl.use] || cl.use)}<small>${esc(E.where(x, y).replace(' of the cabin', ''))}</small></span>${f ? mini(f.hp, f.max, fcol(f)) : '<span class="nofence">no fence</span>'}<span class="cbtns">${acts}</span></div>`;
+      body += `<div class="crow land"><span>${esc(LAND_NAME[cl.use] || cl.use)}<small>${esc(E.where(x, y).replace(' of the cabin', ''))}${E.allBases(S).length > 1 ? ` · ${esc((cl.home || '0,0') === '0,0' ? "Walt's" : 'your cabin ' + E.where(...(cl.home).split(',').map(Number)).replace(' of the cabin', ''))}` : ''}</small></span>${f ? mini(f.hp, f.max, fcol(f)) : '<span class="nofence">no fence</span>'}<span class="cbtns">${acts}</span></div>`;
     }
     body += `<p class="note">Fix: ${costTxt(F.wood.fix)} (wood) or ${costTxt(F.stone.fix)} (stone). Fence: ${costTxt(F.wood.cost)}. Stone wall: ${costTxt(F.stone.cost)}.</p>`;
     h += sec('land', 'Your land', `${claims.length} ${claims.length === 1 ? 'plot' : 'plots'}${need ? ` · ${need} need${need === 1 ? 's' : ''} work` : ' · all fenced'}`, body, need);
@@ -973,6 +974,12 @@ function renderCabin(A) {
       body += `<p class="note">Each person eats 1 food from the stash every morning. Two hungry days and they leave.</p>`;
       h += sec('crew', 'People', `${crew.length}/${beds} beds${crew.some((p) => p.hungry) ? ' · someone is hungry' : ''}`, body, crew.some((p) => p.hungry));
     } }
+
+  // your other cabins at a glance (manage them by going inside)
+  if (others.length) {
+    body = `<div class="crows">${others.map((k) => { const B = E.baseOf(S, k); if (!B) return ''; const [x, y] = k.split(',').map(Number), weak = Object.values(B.def).filter((d) => d.hp < 20).length, food = B.stash.filter((i) => E.ITEMS[i.id].k === 'food').reduce((a, i) => a + i.n, 0); return `<div class="crow"><span>${esc(E.baseName(S, k))}<small>Barricades ${['door', 'front', 'back'].map((p) => B.def[p].hp).join(' · ')}${B.def.fence ? ` · fence ${B.def.fence.hp}` : ''} · ${(B.crew || []).length} ${(B.crew || []).length === 1 ? 'person' : 'people'} · ${food} food${weak ? ' · <b>weak spot</b>' : ''}</small></span>${(() => { const p = E.pathTo(S, x, y); return p && p.length && !S.dead && !S.combat ? btn(`Go · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'sm') : '<span></span>'; })()}</div>`; }).join('')}</div>`;
+    h += sec('others', 'Your other cabins', `${others.length}`, body);
+  }
 
   // stash
   const items = S.stash.reduce((a, i) => a + i.n, 0);
@@ -1079,7 +1086,7 @@ function renderMap() {
     const T = wk ? E.tileAt(x, y) : null;
     const done = wk && !['cabin', 'pines', 'lake', 'road'].includes(T.type) && wk.u >= T.s && (wk.salv || !E.BUILT.includes(T.type)) && !wk.body && !wk.bike && !(wk.ground && wk.ground.length);
     // your land: icon by use, outline by fence health (green > 75%, yellow 50–75%, red < 50%)
-    const cl = S.claims && S.claims[E.key(x, y)], fen = !x && !y ? S.def.fence : cl && cl.fence;
+    const cl = S.claims && S.claims[E.key(x, y)], cabB = E.isCabinAt(S, x, y) ? E.baseOf(S, E.key(x, y)) : null, fen = cabB ? cabB.def.fence : cl && cl.fence;
     // your land (cabin + claims) is outlined as one area. Only edges facing outside get a line,
     // coloured by that square's fence: green > 75%, yellow 50–75%, red < 50%, dashed = no fence yet
     const base = (xx, yy) => (!xx && !yy) || !!(S.claims && S.claims[E.key(xx, yy)]);
@@ -1123,11 +1130,11 @@ function renderMap() {
       const finds = [...new Set(T.rooms.flatMap((r) => r.loot.map(([id]) => E.ITEMS[id].n.toLowerCase())))];
       const roomTxt = T.rooms.length ? ` Rooms: ${T.rooms.map((r) => r.n + (wk.r && wk.r[r.i] ? ' ✓' : r.ev === 'noise' ? ' (noise)' : r.ev === 'locked' ? ' (locked)' : '')).join(' · ')}.` : '';
       const findTxt = finds.length ? ` Possible finds: ${finds.join(', ')}.` : '';
-      const txt = `${T.n} · ${E.where(x, y)}. ${!x && !y ? 'Home.' : T.type === 'pines' ? 'Chop logs here any time.' : T.type === 'lake' ? 'Fish here any time.' : left ? `${roomTxt}${findTxt}` : E.BUILT.includes(T.type) && !wk.salv ? 'Searched out, but you can still salvage it for nails.' : 'Picked clean. Nothing left to find.'}${E.SHELTERS.includes(T.type) ? ' Shelter for the night.' : ''}${wk.body ? ' Your dropped bag is here.' : ''}${wk.bike ? ' Your bike is here.' : ''}${cl ? ` Your land${cl.fence ? `, fence ${cl.fence.hp}/${cl.fence.max}` : ', no fence yet'}.` : ''}`;
+      const txt = `${T.n} · ${E.where(x, y)}. ${E.isCabinAt(S, x, y) ? (x || y ? 'Your cabin.' : 'Home.') : T.type === 'pines' ? 'Chop logs here any time.' : T.type === 'lake' ? 'Fish here any time.' : left ? `${roomTxt}${findTxt}` : E.BUILT.includes(T.type) && !wk.salv ? 'Searched out, but you can still salvage it for nails.' : 'Picked clean. Nothing left to find.'}${E.SHELTERS.includes(T.type) ? ' Shelter for the night.' : ''}${wk.body ? ' Your dropped bag is here.' : ''}${wk.bike ? ' Your bike is here.' : ''}${cl ? ` Your land${cl.fence ? `, fence ${cl.fence.hp}/${cl.fence.max}` : ', no fence yet'}.` : ''}`;
       const can = p && p.length && !S.dead && !S.combat && !L.hole;
-      $('tileinfo').innerHTML = esc(txt) + (can ? `<br>${btn(`${!x && !y ? 'Travel home' : 'Travel here'} · ${p.length} ${p.length === 1 ? 'block' : 'blocks'} · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'main')}` : L.hole && p ? '<br><small>Leave the shelter to travel.</small>' : '');
+      $('tileinfo').innerHTML = esc(txt) + (can ? `<br>${btn(`${E.isCabinAt(S, x, y) ? (x || y ? 'Travel to your cabin' : 'Travel home') : 'Travel here'} · ${p.length} ${p.length === 1 ? 'block' : 'blocks'} · ~${fmt(Math.round(p.mins))}`, { t: 'travel', x, y }, 'main')}` : L.hole && p ? '<br><small>Leave the shelter to travel.</small>' : '');
     }
-  } else $('tileinfo').textContent = !out ? 'You are in the cabin.' : !L.x && !L.y ? 'You are on the porch of the cabin.' : `You are at ${/^(Walt|Camp|Pine)/.test(E.tileAt(L.x, L.y).n) ? '' : 'the '}${E.tileAt(L.x, L.y).n.replace(/^(?!Walt|Camp|Pine)./, (ch) => ch.toLowerCase())}, ${E.where(L.x, L.y).toLowerCase()}.`;
+  } else $('tileinfo').textContent = !out ? `You are in ${S.loc.x || S.loc.y ? 'your cabin' : "Walt's cabin"}.` : E.isCabinAt(S, L.x, L.y) ? `You are on the porch of ${L.x || L.y ? 'your cabin' : "Walt's cabin"}.` : `You are at ${/^(Walt|Camp|Pine)/.test(E.tileAt(L.x, L.y).n) ? '' : 'the '}${E.tileAt(L.x, L.y).n.replace(/^(?!Walt|Camp|Pine)./, (ch) => ch.toLowerCase())}, ${E.where(L.x, L.y).toLowerCase()}.`;
 }
 const LEGEND = [
   ['Regions', ''], ['house', 'Walt\'s cabin, home'], ['tree', 'Pine forest (green area, big tree per 2×2): chop logs, never runs out'], ['meadow', 'Clearing / meadow (plain green): berry bushes, often an old shed'], ['lake', 'Lake: fish here (never runs out)'], ['marsh', 'Marsh: berries, fish'],
@@ -1226,6 +1233,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.2', 'Your own cabins are real bases now: their own door and windows to barricade, their own stash and pantry, all cabin upgrades (sawbench, stove, bunks, fence...), land to claim around them, and people who live there. The Cabin tab shows the cabin you were last inside, with a quick look at your other cabins. Old own cabins are converted: their barricade becomes a door and two windows, their stash stays.'],
   ['1.1.1', 'Map: no more thin lines between rows across lakes and forests, and the map is centred.'],
   ['1.1', 'Keep watch: at night, instead of sleeping, stay up an hour at a time. When they come you choose: brace (half damage), patch as they push (plank and nails, a quarter of the damage, +10), or fight them off through the gap. Strangers: from about day 8 people knock while you are home. Help them, trade, or ask them to join (you need beds). Guards, farmers, scavengers and handymen live at Walt\'s cabin and eat 1 food a day. World events: you hear a crash, gunshots or smoke, and it is marked on your map for a day or two; notes found while searching point to hidden stashes. New cabin upgrades: bunk beds, bunk room, root cellar (+30 pantry), smokehouse, rain barrel (+1 harvest), tin-can alarm (wakes you before a barricade breaks). The cabin picture shows what you have built, snow and fire. And sound: tap the speaker at the top.'],
   ['1.0', 'You always see the squares next to you: they show up striped on the map before you visit, and you can travel over them. The car: some abandoned cars can be fixed (car battery & plugs from garages and gas stations, plus 3 scrap). Roads and dirt tracks only, 5 minutes a block, no energy; gas cans add 20 blocks; your car is marked on the map. Winter: the last week of every 4 weeks. Snow slows you down, lakes freeze, nothing grows, and each night costs a log for the fire (or you freeze). Injuries: sprains, deep cuts that get infected if you do not bandage them, and fevers; bandages, painkillers and first aid kits treat them. Walt\'s trail: 9 pages of his notebook turn up further and further out. Find them all to learn where he went. And: install the game as an app from your browser menu (Add to Home screen); it works offline.'],

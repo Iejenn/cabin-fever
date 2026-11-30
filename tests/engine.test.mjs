@@ -114,7 +114,7 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   // old save: map is reset, land and position kept
   const old = E.newGame('survivor', 'old'); old.mig = 2; old.world['5,5'] = { by: 'you', day: 1, u: 2, r: { 0: true } }; old.claims = { '0,1': { use: 'farm' } }; old.world['0,1'] = { by: 'you', day: 1, u: 1, r: { 0: true } };
   const m = E.migrate(JSON.parse(JSON.stringify(old)));
-  assert.equal(m.mig, 3); assert.ok(!m.world['5,5'], 'old square forgotten'); assert.ok(m.world['0,1'] && m.world['0,0'], 'land kept');
+  assert.equal(m.mig, 4); assert.ok(!m.world['5,5'], 'old square forgotten'); assert.ok(m.world['0,1'] && m.world['0,0'], 'land kept');
   console.log('rooms, search everything, outposts, migration: ok');
 }
 
@@ -139,19 +139,20 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   s.char.inv.push({ id: 'plank', n: 8 }, { id: 'nails', n: 4 }, { id: 'scrap', n: 4 });
   let r = { s };
   for (let i = 0; i < 3; i++) { r.s.t = Math.floor(r.s.t / 1440) * 1440 + 8 * 60; r.s.char.en = 100; r.s.char.food = 100; r = E.resolve(r.s, { t: 'buildcabin' }); assert.ok(r.ok, 'build step ' + (i + 1) + ': ' + r.ev.map((e) => e[1]).join(' ')); if (r.s.combat) r.s.combat = null; }
-  const w = r.s.world[cx + ',' + cy]; assert.ok(w.cabin && w.sh.max === 250, 'cabin stands');
-  r.s.t = Math.floor(r.s.t / 1440) * 1440 + 10 * 60; r = E.resolve(r.s, { t: 'holeup' }); assert.ok(r.ok, 'go inside your cabin by day');
-  assert.equal(E.container(r.s).label, 'Cabin stash');
+  const w = r.s.world[cx + ',' + cy]; assert.ok(w.cabin && w.base && w.base.def.door, 'cabin stands, with its own door and windows');
+  r.s.t = Math.floor(r.s.t / 1440) * 1440 + 10 * 60; r = E.resolve(r.s, { t: 'inside' }); assert.ok(r.ok, 'go inside your cabin by day');
+  assert.equal(E.homeKey(r.s), cx + ',' + cy, 'your cabin is now the active base'); assert.equal(E.container(r.s).label, 'Cabin stash');
+  assert.ok(r.s.world['0,0'].base && r.s.world['0,0'].base.def.door, "Walt's cabin waits, with its own barricades");
   assert.ok(!E.resolve(r.s, { t: 'outpost' }).ok || true);
   console.log('build your own cabin: ok');
 }
 
 // 8) Survivor/Scavenger choose where to wake up after dying
 {
-  const s = E.newGame('survivor', 'respawn'); s.world['7,0'] = { by: 'you', day: 1, u: 0, cabin: true, post: { stash: [] }, sh: { hp: 100, max: 250 } };
+  const s = E.newGame('survivor', 'respawn'); s.world['7,0'] = { by: 'you', day: 1, u: 0, cabin: true, base: { def: { door: { n: 'Door', hp: 60, max: 100 }, front: { n: 'Front window', hp: 40, max: 80 }, back: { n: 'Back window', hp: 40, max: 80 } }, stash: [], up: {}, crew: [] } };
   s.dead = { cause: 'test', final: false };
   const opts = E.actions(s).filter((a) => a.cmd.t === 'respawn'); assert.equal(opts.length, 2, 'Walt\'s + own cabin offered');
-  const r = E.resolve(s, { t: 'respawn', at: '7,0' }); assert.ok(r.ok); assert.ok(r.s.loc.x === 7 && r.s.loc.hole, 'woke up in own cabin');
+  const r = E.resolve(s, { t: 'respawn', at: '7,0' }); assert.ok(r.ok); assert.ok(r.s.loc.x === 7 && r.s.loc.k === 'cabin' && E.homeKey(r.s) === '7,0', 'woke up in own cabin');
   assert.ok(!E.resolve(s, { t: 'respawn', at: '3,3' }).ok, 'no waking up at random squares');
   console.log('choose where to wake up: ok');
 }
@@ -214,4 +215,28 @@ console.log(`balance bot (hardcore, no upgrades strategy): median day ${days[15]
   r = E.resolve(s, { t: 'build', id: 'cellar' }); assert.equal(E.pantryCap(r.s), 70);
   r = E.resolve(r.s, { t: 'build', id: 'smokehouse' }); r = E.resolve(r.s, { t: 'cook', id: 'smoked' }); assert.ok(r.ok && r.s.stash.some((i) => i.id === 'smoked' && i.n === 3), 'smoked fish');
   console.log('keep watch, strangers, crew, events, new upgrades: ok');
+}
+
+// 11) v1.2: your own cabins are full bases (barricades, stash, upgrades, land, people)
+{
+  const give = (l, ...its) => { for (const { id, n } of its) { const f = l.find((i) => i.id === id); if (f) f.n += n; else l.push({ id, n }); } };
+  let s = E.newGame('survivor', 'v12'); s.char.en = 100; s.char.food = 100;
+  let cx, cy; outer: for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) if (Math.abs(x) + Math.abs(y) >= 6 && E.tileAt(x, y).type === 'clearing' && E.tileAt(x + 1, y).type === 'clearing') { cx = x; cy = y; break outer; }
+  s.loc = { k: 'woods', x: cx, y: cy }; s.world[cx + ',' + cy] = { by: 'you', day: 1, u: 0, cabin: true, base: { def: { door: { n: 'Door', hp: 60, max: 100 }, front: { n: 'Front window', hp: 40, max: 80 }, back: { n: 'Back window', hp: 40, max: 80 } }, stash: [], up: {}, crew: [] } };
+  const waltDoor = s.def.door.hp;
+  let r = E.resolve(s, { t: 'inside' }); assert.ok(r.ok);
+  give(r.s.stash, { id: 'plank', n: 20 }, { id: 'nails', n: 10 });
+  r = E.resolve(r.s, { t: 'build', id: 'bunks' }); assert.ok(r.ok && r.s.up.bunks, 'build bunks in your own cabin');
+  assert.ok(!r.s.world['0,0'].base.up.bunks, "Walt's cabin does not get them");
+  // claim land next to your own cabin: it belongs to that cabin
+  r.s.world[(cx + 1) + ',' + cy] = { by: 'you', day: 1, u: 99 };
+  r = E.resolve(r.s, { t: 'outside' }); r = E.resolve(r.s, { t: 'move', dir: 'e' }); if (r.s.combat) r.s.combat = null;
+  r = E.resolve(r.s, { t: 'claim' }); assert.ok(r.ok, 'claim next to your own cabin'); assert.equal(r.s.claims[(cx + 1) + ',' + cy].home, cx + ',' + cy);
+  // a night in your own cabin: its door takes the hits, Walt's is left alone
+  r = E.resolve(r.s, { t: 'move', dir: 'w' }); if (r.s.combat) r.s.combat = null; r = E.resolve(r.s, { t: 'inside' });
+  r.s.t = Math.floor(r.s.t / 1440) * 1440 + 19 * 60 + 30; r.s.char.en = 100; r.s.char.food = 100;
+  const own0 = JSON.stringify(r.s.def); r = E.resolve(r.s, { t: 'sleep', until: 'dawn' });
+  assert.equal(r.s.world['0,0'].base.def.door.hp, waltDoor, "Walt's door untouched");
+  assert.notEqual(JSON.stringify(r.s.def), own0, 'own cabin barricades took the hits');
+  console.log('own cabins as full bases: ok');
 }
