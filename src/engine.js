@@ -14,7 +14,8 @@ const Engine = (() => {
 
   // One shared world for everyone (later: one per season). Runs differ, the woods do not.
   const WORLD_SEED = 'season-1';
-  const CAP = 25, START_T = 7 * 60, FOOD_TICK = 12;
+  const CAP = 25, // kg you carry comfortably; above that you slow down, above 1.5x you cannot walk
+    START_T = 7 * 60, FOOD_TICK = 12;
 
   const MODES = {
     scavenger: { n: 'Scavenger', d: 'Die and you wake up hours later, bag and all. The gentle way in.' },
@@ -23,40 +24,40 @@ const Engine = (() => {
   };
 
   const ITEMS = {
-    beans: { n: 'Canned beans', w: 1, k: 'food', food: 30, d: 'Uncle Walt bought these in bulk. Now you know why.' },
-    jerky: { n: 'Beef jerky', w: 1, k: 'food', food: 20, d: 'Tastes like a saddle. A good saddle.' },
-    trailmix: { n: 'Trail mix', w: 1, k: 'food', food: 15, d: 'Someone already ate all the chocolate bits.' },
-    peaches: { n: 'Canned peaches', w: 1, k: 'food', food: 28, d: 'Syrup and joy.' },
-    fish: { n: 'Raw fish', w: 1, k: 'food', food: 25, sick: 0.3, d: 'Sushi, technically.' },
-    berries: { n: 'Wild berries', w: 1, k: 'food', food: 12, sick: 0.2, d: 'Ninety percent sure these are the good ones.' },
-    mystery: { n: 'Unlabeled can', w: 1, k: 'food', food: [5, 45], sick: 0.25, d: 'Could be peaches. Could be dog food.' },
-    apple: { n: 'Apple', w: 1, k: 'food', food: 14, d: 'Crisp. A little bruised. Like you.' },
-    energy: { n: 'Energy drink', w: 1, k: 'food', food: 5, en: 35, d: 'Warm, flat, 400% of your daily sugar. Wide awake.' },
-    potato: { n: 'Potato', w: 1, k: 'food', food: 20, d: 'Homegrown. You are a farmer now.' },
-    bandage: { n: 'Bandage', w: 1, k: 'med', hp: 20, d: 'Mostly clean.' },
+    beans: { n: 'Canned beans', w: 0.5, k: 'food', food: 30, d: 'Uncle Walt bought these in bulk. Now you know why.' },
+    jerky: { n: 'Beef jerky', w: 0.2, k: 'food', food: 20, d: 'Tastes like a saddle. A good saddle.' },
+    trailmix: { n: 'Trail mix', w: 0.3, k: 'food', food: 15, d: 'Someone already ate all the chocolate bits.' },
+    peaches: { n: 'Canned peaches', w: 0.5, k: 'food', food: 28, d: 'Syrup and joy.' },
+    fish: { n: 'Raw fish', w: 0.6, k: 'food', food: 25, sick: 0.3, d: 'Sushi, technically.' },
+    berries: { n: 'Wild berries', w: 0.2, k: 'food', food: 12, sick: 0.2, d: 'Ninety percent sure these are the good ones.' },
+    mystery: { n: 'Unlabeled can', w: 0.5, k: 'food', food: [5, 45], sick: 0.25, d: 'Could be peaches. Could be dog food.' },
+    apple: { n: 'Apple', w: 0.2, k: 'food', food: 14, d: 'Crisp. A little bruised. Like you.' },
+    energy: { n: 'Energy drink', w: 0.3, k: 'food', food: 5, en: 35, d: 'Warm, flat, 400% of your daily sugar. Wide awake.' },
+    potato: { n: 'Potato', w: 0.3, k: 'food', food: 20, d: 'Homegrown. You are a farmer now.' },
+    bandage: { n: 'Bandage', w: 0.1, k: 'med', hp: 20, d: 'Mostly clean.' },
     medkit: { n: 'First aid kit', w: 1, k: 'med', hp: 45, d: 'Everything you need, plus expired aspirin.' },
-    pills: { n: 'Painkillers', w: 1, k: 'med', hp: 30, d: 'Take two and call nobody in the morning.' },
+    pills: { n: 'Painkillers', w: 0.1, k: 'med', hp: 30, d: 'Take two and call nobody in the morning.' },
     whiskey: { n: "Walt's whiskey", w: 1, k: 'med', hp: 12, food: 5, d: 'You were told not to touch it.' },
-    hatchet: { n: "Walt's hatchet", w: 2, k: 'weapon', dmg: [4, 9] },
+    hatchet: { n: "Walt's hatchet", w: 1.5, k: 'weapon', dmg: [4, 9] },
     crowbar: { n: 'Crowbar', w: 2, k: 'weapon', dmg: [5, 10] },
-    shovel: { n: 'Shovel', w: 3, k: 'weapon', dmg: [5, 9] },
-    machete: { n: 'Machete', w: 2, k: 'weapon', dmg: [6, 12] },
-    club: { n: 'Spiked club', w: 2, k: 'weapon', dmg: [7, 12] },
-    fireaxe: { n: 'Fire axe', w: 4, k: 'weapon', dmg: [9, 15] },
-    log: { n: 'Log', w: 2, k: 'mat', d: 'Saw it into 2 planks on the sawbench at the cabin.' },
-    plank: { n: 'Plank', w: 1, k: 'mat', d: 'Barricades, fences, everything.' },
-    stone: { n: 'Stone', w: 2, k: 'mat', d: 'For stone walls. Break it at a quarry.' },
-    nails: { n: 'Nails', w: 1, k: 'mat', d: 'A rusty handful.' },
+    shovel: { n: 'Shovel', w: 2.5, k: 'weapon', dmg: [5, 9] },
+    machete: { n: 'Machete', w: 1, k: 'weapon', dmg: [6, 12] },
+    club: { n: 'Spiked club', w: 1.5, k: 'weapon', dmg: [7, 12] },
+    fireaxe: { n: 'Fire axe', w: 3, k: 'weapon', dmg: [9, 15] },
+    log: { n: 'Log', w: 4, k: 'mat', d: 'Saw it into 2 planks on the sawbench at the cabin.' },
+    plank: { n: 'Plank', w: 2, k: 'mat', d: 'Barricades, fences, everything.' },
+    stone: { n: 'Stone', w: 3, k: 'mat', d: 'For stone walls. Break it at a quarry.' },
+    nails: { n: 'Nails', w: 0.5, k: 'mat', d: 'A rusty handful.' },
     scrap: { n: 'Scrap metal', w: 1, k: 'mat', d: 'For the workbench and the lookout.' },
-    smoked: { n: 'Smoked fish', w: 1, k: 'food', food: 30, d: 'Leathery, salty, perfect.' },
-    seeds: { n: 'Seed packet', w: 1, k: 'mat', d: 'Potatoes, says the packet. Optimistically.' },
-    carpart: { n: 'Car battery & plugs', w: 2, k: 'mat', d: 'With 3 scrap metal, this gets a dead car going again.' },
-    gascan: { n: 'Gas can', w: 3, k: 'mat', d: 'Full. Pour it into your car for 20 blocks of driving.' },
-    shotgun: { n: "Walt's shotgun", w: 4, k: 'weapon', dmg: [12, 20] },
+    smoked: { n: 'Smoked fish', w: 0.4, k: 'food', food: 30, d: 'Leathery, salty, perfect.' },
+    seeds: { n: 'Seed packet', w: 0.1, k: 'mat', d: 'Potatoes, says the packet. Optimistically.' },
+    carpart: { n: 'Car battery & plugs', w: 8, k: 'mat', d: 'With 3 scrap metal, this gets a dead car going again.' },
+    gascan: { n: 'Gas can', w: 6, k: 'mat', d: 'Full. Pour it into your car for 20 blocks of driving.' },
+    shotgun: { n: "Walt's shotgun", w: 3.5, k: 'weapon', dmg: [12, 20] },
   };
   const FISTS = { n: 'Fists', dmg: [2, 5] };
-  ITEMS.grilled = { n: 'Grilled fish', w: 1, k: 'food', food: 35, d: 'Smoky, flaky, nobody got sick. A triumph.' };
-  ITEMS.baked = { n: 'Baked potatoes', w: 1, k: 'food', food: 50, d: 'Stove-baked. Walt would be proud.' };
+  ITEMS.grilled = { n: 'Grilled fish', w: 0.5, k: 'food', food: 35, d: 'Smoky, flaky, nobody got sick. A triumph.' };
+  ITEMS.baked = { n: 'Baked potatoes', w: 0.6, k: 'food', food: 50, d: 'Stove-baked. Walt would be proud.' };
 
   // Learn-by-doing skills: you get better at what you actually do. Level 1-10.
   const SKILLS = {
@@ -323,7 +324,9 @@ const Engine = (() => {
   const blockMins = (s) => (s.char.bike ? 10 : 20) * (wx(s) === 'rain' ? 1.25 : 1) * (isWinter(dayOf(s.t)) ? 1.4 : 1);
   // Roads (and the cabin porch) are quick going: road-to-road steps take half the time and energy, stacking with the bike
   const roadish = (x, y) => (!x && !y) || tileAt(x, y).road;
-  const stepMins = (s, fx, fy, tx, ty) => (s.loc && s.loc.car ? CAR_MINS : blockMins(s) / (roadish(fx, fy) && roadish(tx, ty) ? 2 : 1) * (s.char.inj && s.char.inj.sprain ? 1.5 : 1));
+  // carrying more than 25 kg: every kg over makes walking slower and more tiring (up to 37.5 kg, then you cannot move)
+  const loadF = (s) => { const over = weight(s.char.inv) - CAP; return over > 0 ? 1 + 1.5 * over / CAP : 1; };
+  const stepMins = (s, fx, fy, tx, ty) => loadF(s) * (s.loc && s.loc.car ? CAR_MINS / loadF(s) : blockMins(s) / (roadish(fx, fy) && roadish(tx, ty) ? 2 : 1) * (s.char.inj && s.char.inj.sprain ? 1.5 : 1));
   const untilDawn = (t) => ((6 * 60 - (t % 1440)) + 1440) % 1440;
   const untilDark = (t) => { const h = hourOf(t); if (isNight(t)) return 0; return (20 - h) * 60 - (t % 60); };
 
@@ -446,7 +449,7 @@ const Engine = (() => {
   const count = (l, id) => (l.find((i) => i.id === id) || { n: 0 }).n;
   const add = (l, id, n = 1) => { const e = l.find((i) => i.id === id); if (e) e.n += n; else l.push({ id, n }); };
   const remove = (l, id, n = 1) => { const e = l.find((i) => i.id === id); if (!e || e.n < n) return false; e.n -= n; if (e.n <= 0) l.splice(l.indexOf(e), 1); return true; };
-  const weight = (l) => l.reduce((a, i) => a + ITEMS[i.id].w * i.n, 0);
+  const weight = (l) => Math.round(l.reduce((a, i) => a + ITEMS[i.id].w * i.n, 0) * 10) / 10; // kg, one decimal
   const merge = (into, from) => { for (const i of from) add(into, i.id, i.n); return into; };
   // Building uses materials from stash + bag together
   const canPay = (s, cost) => Object.entries(cost).every(([id, n]) => count(s.stash, id) + count(s.char.inv, id) >= n);
@@ -870,7 +873,7 @@ const Engine = (() => {
   function step(s, ev, rng, dir, verbose) {
     const c = s.char, L = s.loc, D = DIRS[dir], fx = L.x, fy = L.y;
     const mins = stepMins(s, fx, fy, fx + D[0], fy + D[1]), onRoad = roadish(fx, fy) && roadish(fx + D[0], fy + D[1]);
-    L.x += D[0]; L.y += D[1]; discover(s, L.x, L.y, ev); peek(s, L.x, L.y); gain(s, ev, 'survival', 1); tire(s, (c.bike ? 0.5 : 1) * (onRoad ? 0.5 : 1));
+    L.x += D[0]; L.y += D[1]; discover(s, L.x, L.y, ev); peek(s, L.x, L.y); gain(s, ev, 'survival', 1); tire(s, (c.bike ? 0.5 : 1) * (onRoad ? 0.5 : 1) * loadF(s));
     const T = tileAt(L.x, L.y);
     if (verbose) ev.push(['move', `You ${c.bike ? 'ride' : 'head'} ${D[2]}${onRoad ? ' along the road' : ''}. ${L.x || L.y ? `${T.n}, ${where(L.x, L.y).toLowerCase()}.` : 'Back at the cabin.'}`]);
     tick(s, mins, ev, rng); if (s.dead || s.combat) return;
@@ -996,7 +999,7 @@ const Engine = (() => {
       case 'move': {
         if (L.k !== 'woods') return fail('Step outside first.');
         if (L.hole) return fail('Leave the shelter first.');
-        const w = weight(c.inv); if (w > CAP) return fail(`You are hauling ${w}/${CAP} kg. Drop something first.`);
+        const w = weight(c.inv); if (w > CAP * 1.5 && !L.car) return fail(`You are hauling ${w} kg and cannot move. Drop something first (walking works up to ${CAP * 1.5} kg, slowly).`);
         if (!DIRS[cmd.dir]) return fail('Which way?');
         if (L.car) { drive(s, ev, rng, cmd.dir, true); break; }
         step(s, ev, rng, cmd.dir, true); break;
@@ -1005,7 +1008,7 @@ const Engine = (() => {
       // Same time, energy and encounter rolls as walking it yourself; it only saves taps.
       case 'travel': {
         if (L.hole) return fail('Leave the shelter first.');
-        const w = weight(c.inv); if (w > CAP) return fail(`You are hauling ${w}/${CAP} kg. Drop something first.`);
+        const w = weight(c.inv); if (w > CAP * 1.5 && !L.car) return fail(`You are hauling ${w} kg and cannot move. Drop something first (walking works up to ${CAP * 1.5} kg, slowly).`);
         const path = pathTo(s, cmd.x, cmd.y); if (!path || !path.length) return fail('You can only travel over ground you have discovered.');
         if (L.k === 'cabin') { s.loc = { k: 'woods', x: L.x || 0, y: L.y || 0 }; tick(s, 2, ev, rng); if (s.dead) break; }
         const T = tileAt(cmd.x, cmd.y);
@@ -1579,5 +1582,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.4.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { loadF, defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.4.2', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();

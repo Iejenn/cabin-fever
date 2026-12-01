@@ -206,7 +206,7 @@ details .acts{margin-top:4px}
 .row .tag{font-size:13px;color:var(--accent);margin-left:6px}
 .row .more{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:6px}
 .row .more p{margin:0;flex-basis:100%;font-size:14px;color:var(--mute)}
-.boxhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}
+.boxhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
 .boxhead h3{margin:0}
 
 /* map */
@@ -497,7 +497,9 @@ let fallen = get(FKEY) || [];
 const ZOOMS = [3, 4, 6, 9, 12]; let zoomI = null, panX = 0, panY = 0;
 let shareData = null, overviewFor = null, pulse = [], lastLogLen = 0, tab = S && S.loc.k === 'woods' ? 'map' : 'cabin', openItem = null, tileSel = null, lastHit = null, warnedDay = 0, pending = null, toastTimer = null;
 const wide = () => window.matchMedia('(min-width:1000px)').matches;
-const fmt = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`;
+// durations: whole minutes only (2h 11m, not 2h 11.25m)
+const fmt = (m0) => { const m = Math.round(m0); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`; };
+const kg = (v) => String(Math.round(v * 10) / 10);
 const cnt = (id) => [S.stash, S.char.inv].reduce((a, l) => a + ((l.find((i) => i.id === id) || {}).n || 0), 0);
 
 // --- risky actions ask first (in-page sheet, no browser dialogs)
@@ -896,7 +898,7 @@ function render(animate) {
   if (land.length && !S.combat && !S.dead) sc += `<h4>Your land</h4><p class="note" style="margin-top:0">Land next to your cabin can be claimed once it is searched out. Clear it, farm it, fence it. Inside a standing fence you are safe, even at night.</p><div class="acts">${land.map((a) => btn(esc(a.label), a.cmd, a.kind)).join('')}</div>`;
   if (S.loc.k === 'cabin' && !S.combat && !S.dead) sc += `<p class="note">Barricading, building, cooking and your stash are on the Cabin tab.</p>${wide() ? '' : '<button class="btn" data-tabbtn="cabin">Open the Cabin tab</button>'}`;
   const box = E.container(S);
-  if (box && !box.own && !S.combat) sc += `<div class="boxhead"><h3>${esc(box.label)}</h3>${box.list.length > 1 ? btn('Take all', { t: 'takeall' }, 'sm') : ''}</div><div class="rows">${box.list.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${E.ITEMS[i.id].w * i.n} kg</small></span>${btn('Take', { t: 'take', id: i.id }, 'sm')}</div>`).join('')}</div>`;
+  if (box && !box.own && !S.combat) sc += `<div class="boxhead"><h3>${esc(box.label)}</h3>${box.list.length > 1 ? btn('Take all', { t: 'takeall' }, 'sm') : ''}</div><div class="rows">${box.list.map((i) => `<div class="row"><span class="nm" style="cursor:default">${esc(E.ITEMS[i.id].n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${kg(E.ITEMS[i.id].w * i.n)} kg</small></span>${btn('Take', { t: 'take', id: i.id }, 'sm')}</div>`).join('')}</div>`;
   // every death: a short overview of the run so far (Hardcore: the whole run)
   if (S.dead && S.dead.sum) {
     const m = S.dead.sum, pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -1092,7 +1094,7 @@ function renderCabin(A) {
 
   // stash
   const items = S.stash.reduce((a, i) => a + i.n, 0);
-  body = S.stash.length ? `<div class="crows">${S.stash.map((i) => { const it = E.ITEMS[i.id]; return `<div class="crow"><span>${esc(it.n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${it.w * i.n} kg</small></span><span class="cbtns">${inside && ['food', 'med'].includes(it.k) ? btn(it.en ? 'Drink' : it.k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</span></div>`; }).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
+  body = S.stash.length ? `<div class="crows">${S.stash.map((i) => { const it = E.ITEMS[i.id]; return `<div class="crow"><span>${esc(it.n)}${i.n > 1 ? ' ×' + i.n : ''}<small>${kg(it.w * i.n)} kg</small></span><span class="cbtns">${inside && ['food', 'med'].includes(it.k) ? btn(it.en ? 'Drink' : it.k === 'food' ? 'Eat' : 'Use', { t: 'use', id: i.id, from: 'stash' }, 'sm') : ''}${inside ? btn('Take', { t: 'take', id: i.id }, 'sm') : ''}</span></div>`; }).join('')}</div>` : '<p class="empty">Empty. Bring loot home to keep it safe.</p>';
   h += sec('stash', 'Stash', `${items} ${items === 1 ? 'item' : 'items'} · pantry ${pu}/${pc}`, body, pu >= pc);
   $('cabin').innerHTML = h;
 }
@@ -1141,7 +1143,7 @@ function renderBag() {
     }).join('') + `<p class="note">${skillHelp ? 'There is no level cap: every level makes you a little better, and chances level off instead of reaching 100%. The numbers above are what your current level gives you right now (tiredness included).' : 'Skills grow by doing. Tiredness lowers them until you sleep. Tap ? to see exactly what each level gives you.'}</p>` + extrasHtml();
   const kinds = [['weapon', 'Weapons'], ['food', 'Food'], ['med', 'Medicine'], ['mat', 'Materials']];
   const prim = { food: 'Eat', med: 'Use' };
-  let h = `<div class="boxhead" style="margin-top:0"><h3>Bag · ${w}/${E.CAP} kg</h3>${inCabin && !S.dead && c.inv.some((i) => i.id !== c.weapon && i.id !== 'hatchet') ? btn('Stash everything', { t: 'stashall', kinds: ['mat', 'food', 'med', 'weapon'] }, 'sm') : ''}</div>`;
+  let h = `<div class="boxhead" style="margin-top:0"><h3>Bag · ${w}/${E.CAP} kg</h3>${w > E.CAP ? `<p class="note warn" style="margin:2px 0 0;flex-basis:100%">${w > E.CAP * 1.5 ? `Too heavy to walk. Drop below ${E.CAP * 1.5} kg.` : `Overloaded: walking takes ${Math.round((E.loadF(S) - 1) * 100)}% longer and tires you more.`}</p>` : ''}${inCabin && !S.dead && c.inv.some((i) => i.id !== c.weapon && i.id !== 'hatchet') ? btn('Stash everything', { t: 'stashall', kinds: ['mat', 'food', 'med', 'weapon'] }, 'sm') : ''}</div>`;
   if (c.bike) h += `<div class="bikebox">${ICON.bike}<div><b>You have a bike</b><span>Every step takes half the time and half the energy, on roads too.${S.mode === 'scavenger' ? '' : ' If you die out in the woods, it stays where you fell.'}</span></div></div>`;
   if (!c.inv.length) h += '<p class="empty">Empty. Fists only.</p>';
   for (const [k, lab] of kinds) {
@@ -1349,6 +1351,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.4.2', 'Weights make sense now, and a heavy bag no longer stops you dead: above 25 kg you walk slower and tire faster (up to 37.5 kg). a bandage or painkillers weigh 0.1 kg, a can of food 0.5 kg, a handful of nails 0.5 kg, a plank 2 kg, a log 4 kg, a gas can 6 kg and a car battery 8 kg. Small things barely count; timber and metal fill your bag. Travel times are shown in whole minutes.'],
   ['1.4.1', 'Name your character when you start a new game (and rename them in the You tab). Names show on the title screen, in Characters, on the death overview, the share picture and the Fallen list. On phones the top bar now has two rows so the icons no longer overlap.'],
   ['1.4', 'A proper title screen: Continue, New game, Characters, How to play and Sound, over the cabin at night. The ☰ button top left (or Menu at the bottom) takes you back to it.'],
   ['1.3.1', 'The cabin picture shows your stone wall (grey blocks, with gaps when it is badly damaged) instead of the wooden fence.'],
