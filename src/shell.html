@@ -362,13 +362,56 @@ details .acts{margin-top:4px}
 @media(min-width:600px){.sheetbg{align-items:center}.sheet{border-radius:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ---- title screen */
+body.inmenu .topbar,body.inmenu header,body.inmenu main,body.inmenu footer,body.inmenu .dock{display:none!important}
+.title{position:fixed;inset:0;z-index:30;overflow:auto;background:linear-gradient(#0b0f12 0%,#141c1a 45%,#1a2420 100%);color:#efe9dc;display:flex;flex-direction:column;align-items:center}
+.title[hidden]{display:none}
+.tbg{position:fixed;left:0;right:0;bottom:0;height:min(44vh,62vw,420px);pointer-events:none;opacity:.95}
+.tbg svg{width:100%;height:100%;display:block}
+.tbg{-webkit-mask-image:linear-gradient(transparent 0,#000 40%);mask-image:linear-gradient(transparent 0,#000 40%)}
+.tcol{position:relative;width:min(440px,92vw);padding:max(7vh,40px) 0 calc(min(44vh,62vw,420px) - 30px);display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.tname{font:400 clamp(44px,12.5vw,84px)/.95 "Saira Stencil One",Impact,sans-serif;white-space:nowrap;margin:0;letter-spacing:1px;color:#f3e7cf;text-shadow:0 3px 0 #000,0 0 30px rgba(224,160,48,.35)}
+.ttag{margin:10px 0 28px;color:#b9b2a3;font-size:16px}
+.tmenu{display:flex;flex-direction:column;gap:10px}
+.tmenu .tb{display:block;width:100%;min-height:56px;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(20,26,24,.94);color:#efe9dc;font:600 18px 'IBM Plex Sans',sans-serif;text-align:center;cursor:pointer;backdrop-filter:blur(3px)}
+.tmenu .tb:hover{background:rgba(40,48,44,.92)}
+.tmenu .tb:focus-visible{outline:3px solid #e0a030;outline-offset:2px}
+.tmenu .tb.main{background:#e0a030;color:#1c1a14;border-color:#e0a030;font-size:20px}
+.tmenu .tb.main:hover{background:#ecb24a}
+.tmenu .tb small{display:block;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
+.tmenu .tb.mode{text-align:left}
+.tmenu .tb.mode strong{display:block;font-size:19px}
+.tmenu .tb.mode span{display:block;font-weight:400;font-size:14px;opacity:.85;margin-top:2px}
+.tmenu .tb.back{background:none;border-color:transparent;color:#b9b2a3;min-height:44px;font-weight:500}
+.tmenu h2{font:600 20px 'IBM Plex Sans',sans-serif;margin:0 0 4px;color:#efe9dc}
+.tmenu .tnote{color:#b9b2a3;font-size:14px;margin:0 0 6px}
+.tmenu .tnote.warn{color:#ff9b7a}
+.tmenu .slot{background:rgba(20,26,24,.82);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px;text-align:left;color:#efe9dc}
+.tmenu .slot span{color:#b9b2a3}
+.thow{text-align:left;background:rgba(20,26,24,.88);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 16px;max-height:52vh;overflow:auto}
+.thow h4{margin:12px 0 2px;color:#f3e7cf}.thow p{margin:0 0 6px;color:#cfc8b8;font-size:15px}
+.tver{margin-top:22px;color:#8f897c;font-size:13px}.tver a{color:#cfc8b8}
+.menubtn{background:none;border:0;color:inherit;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;margin-right:4px;padding:0;flex:none}
+.menubtn svg{width:24px;height:24px}
+.head{display:flex;align-items:center}
+@media(prefers-reduced-motion:no-preference){.tcol{animation:tin .5s ease-out}@keyframes tin{from{opacity:0;transform:translateY(8px)}}}
 footer{max-width:1600px;margin:0 auto;padding:0 max(4vw,12px) 24px;color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 footer p{margin:0;max-width:70ch}
 </style>
 </head>
 <body>
+<!-- Title screen: the game menu. Shown when the game opens and via the Menu button. -->
+<div class="title" id="title" hidden>
+  <div class="tbg" id="tbg" aria-hidden="true"></div>
+  <div class="tcol">
+    <h1 class="tname">Cabin Fever</h1>
+    <p class="ttag">Uncle Walt's cabin. The woods. Every night, they come.</p>
+    <div class="tmenu" id="tmenu"></div>
+    <p class="tver"><span id="tver"></span> · <a href="#" data-news="1">What's new</a></p>
+  </div>
+</div>
 <div class="topbar">
-  <div class="head"><h1>Cabin Fever</h1>
+  <div class="head"><button class="menubtn" data-menu="main" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Cabin Fever</h1>
     <div class="hud"><div class="clock" id="clock"></div><div class="meters" id="meters"></div><div class="load" id="load" hidden></div><button class="sndbtn" id="sndbtn" aria-label="Sound off" title="Sound"></button></div>
   </div>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Game screens"></nav>
@@ -402,7 +445,7 @@ footer p{margin:0;max-width:70ch}
 </main>
 <footer>
   <p><b id="ver"></b> · <a href="#" id="newsbtn">What's new</a><br>Test build. Saves in this browser. Everyone will share the same woods (Season 1), so later the map can say who discovered each spot first, and highscores get checked on the server.</p>
-  <span><button class="btn" data-slots="1">Characters</button> <button class="btn" id="tutshow">Show tutorial</button> <button class="btn" id="reset">New run</button></span>
+  <span><button class="btn" data-menu="main">Menu</button> <button class="btn" data-slots="1">Characters</button> <button class="btn" id="tutshow">Show tutorial</button> <button class="btn" id="reset">New run</button></span>
 </footer>
 <div class="dock" id="dock"><div class="in" id="dockin"></div></div>
 <div class="sheetbg" id="newsbg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newst"><h2 id="newst">What's new</h2><div id="news"></div><div class="acts"><button class="btn main" id="newsok">Close</button></div></div></div>
@@ -429,7 +472,9 @@ let slot = +get(AKEY) || 1;
 const readSlot = (i) => { const st = get(slotKey(i)); return st && st.v === 3 ? E.migrate(st) : null; };
 let S = readSlot(slot);
 // open on the character screen when there is more than one character, otherwise straight into the game
-let showSlots = [1, 2, 3].filter((i) => readSlot(i)).length > 1;
+let showSlots = false;
+// the title screen: open on launch; views: main, new, chars, how
+let menuOpen = true, menuView = 'main';
 const save = () => put(slotKey(slot), S);
 let fallen = get(FKEY) || [];
 // open on the tab that matches where you are: outside → Map, inside → Cabin
@@ -554,7 +599,7 @@ function act(cmd) {
   if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
   save(); render(true);
 }
-function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; showSlots = false; save(); render(false); }
+function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; showSlots = false; menuOpen = false; save(); render(false); }
 const btn = (label, cmd, cls = '', extra = '') => `<button class="btn ${cls}" data-cmd="${esc(JSON.stringify(cmd))}"${extra}>${label}</button>`;
 const ICON = {
   hp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>',
@@ -746,9 +791,41 @@ function fitLog() {
   el.style.height = Math.max(240, Math.floor(bottom - top - 12)) + 'px';
 }
 addEventListener('resize', () => { if (S) fitLog(); });
+// ---- title screen (the game menu)
+function slotInfo(st) { const dead = st.dead && st.dead.final; return `${E.MODES[st.mode].n} · day ${E.dayOf(st.t)} · score ${dead ? st.dead.score : E.score(st)}${dead ? ' · fallen' : st.dead ? ' · out cold' : ''}`; }
+function renderTitle() {
+  document.body.classList.add('inmenu'); $('title').hidden = false; $('tver').textContent = `v${E.VERSION}`;
+  // background: the cabin at night, from the same drawing as the game
+  { const t = E.newGame('survivor', 'intro'); t.t = 21 * 60; sky(t); $('tbg').innerHTML = $('sky').innerHTML; }
+  const cur = readSlot(slot), live = cur && !(cur.dead && cur.dead.final), any = [1, 2, 3].some((i) => readSlot(i));
+  const free = [1, 2, 3].find((i) => !readSlot(i));
+  let h = '';
+  if (menuView === 'main') {
+    if (live) h += `<button class="tb main" data-tcontinue="1">Continue<small>Character ${slot} · ${esc(slotInfo(cur))}</small></button>`;
+    h += `<button class="tb${live ? '' : ' main'}" data-tview="new">New game</button>`;
+    if (any) h += `<button class="tb" data-tview="chars">Characters</button>`;
+    h += `<button class="tb" data-tview="how">How to play</button>`;
+    h += `<button class="tb" data-tsound="1">Sound: ${SND.on ? 'on' : 'off'}</button>`;
+  } else if (menuView === 'new') {
+    const target = free || slot, over = readSlot(target);
+    h += `<h2>New game</h2><p class="tnote">You wake up in your uncle's cabin deep in the woods. No fence, no walls, just a door with an old latch and two windows. Every night, they come. Every night, there are more.</p>`;
+    if (over) h += `<p class="tnote warn">All 3 character slots are used: this replaces Character ${target} (${esc(slotInfo(over))}). Or go back and pick a slot under Characters.</p>`;
+    h += Object.entries(E.MODES).map(([id, m]) => `<button class="tb mode" data-tnew="${id}" data-tslot="${target}"><strong>${esc(m.n)}</strong><span>${esc(m.d)}</span></button>`).join('');
+    h += `<button class="tb back" data-tview="main">← Back</button>`;
+  } else if (menuView === 'chars') {
+    h += `<h2>Characters</h2><p class="tnote">Up to 3, each with its own mode, woods and cabin.</p>`;
+    h += [1, 2, 3].map((i) => { const st = readSlot(i); return st ? `<button class="tb${i === slot ? ' main' : ''}" data-slotplay="${i}">Character ${i}${i === slot ? ' · last played' : ''}<small>${esc(slotInfo(st))}</small></button>` : `<button class="tb" data-tview="new" data-tpick="${i}">Character ${i}<small>Empty · start a new game</small></button>`; }).join('');
+    h += `<button class="tb back" data-tview="main">← Back</button>`;
+  } else if (menuView === 'how') {
+    h += `<div class="thow">${$('howto').innerHTML}</div><button class="tb back" data-tview="main">← Back</button>`;
+  }
+  $('tmenu').innerHTML = h;
+}
 function render(animate) {
   renderTabs();
-  if (showSlots || !S) { // character screen or mode picker
+  if (menuOpen || showSlots || !S) { if (!S && menuView === 'main' && ![1, 2, 3].some((i) => readSlot(i))) menuView = 'main'; showSlots = false; renderTitle(); return; }
+  document.body.classList.remove('inmenu'); $('title').hidden = true;
+  if (false) { // (old character screen, replaced by the title screen)
     $('clock').textContent = ''; $('meters').innerHTML = ''; $('load').hidden = true; $('dock').hidden = true;
     $('scene').className = 'panel scene';
     if (showSlots) {
@@ -1191,15 +1268,22 @@ async function shareRun() {
 }
 document.addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]'); if (m) return start(m.dataset.mode);
+  // title screen
+  const tv = e.target.closest('[data-tview]'); if (tv) { if (tv.dataset.tpick) { slot = +tv.dataset.tpick; put(AKEY, slot); } menuView = tv.dataset.tview; renderTitle(); $('title').scrollTo({ top: 0 }); return; }
+  if (e.target.closest('[data-tcontinue]')) { S = readSlot(slot); lastLogLen = S ? S.log.length : 0; menuOpen = false; return render(false); }
+  const tn = e.target.closest('[data-tnew]'); if (tn) { slot = +tn.dataset.tslot; put(AKEY, slot); return start(tn.dataset.tnew); }
+  if (e.target.closest('[data-tsound]')) { SND.set(!SND.on); renderTitle(); return; }
+  if (e.target.closest('[data-news]')) { e.preventDefault(); $('newsbtn').click(); return; }
+  const mb = e.target.closest('[data-menu]'); if (mb) { menuOpen = true; menuView = mb.dataset.menu; save(); render(false); return; }
   if (e.target.closest('[data-skillhelp]')) { skillHelp = !skillHelp; return renderBag(); }
   if (e.target.closest('[data-showfight]')) { $('fightbg').hidden = false; return; }
   if (e.target.closest('[data-fightok]')) { fightResult = null; return render(false); }
   if (e.target.closest('[data-new]')) { $('overbg').hidden = true; S = null; save(); return render(false); }
   // character screen: play, start or delete a character
-  const sp = e.target.closest('[data-slotplay]'); if (sp) { slot = +sp.dataset.slotplay; put(AKEY, slot); S = readSlot(slot); showSlots = false; lastLogLen = S ? S.log.length : 0; tab = S && S.loc.k === 'woods' ? 'map' : 'cabin'; fightResult = null; panX = 0; panY = 0; render(false); window.scrollTo({ top: 0 }); return; }
+  const sp = e.target.closest('[data-slotplay]'); if (sp) { slot = +sp.dataset.slotplay; put(AKEY, slot); S = readSlot(slot); showSlots = false; menuOpen = false; lastLogLen = S ? S.log.length : 0; tab = S && S.loc.k === 'woods' ? 'map' : 'cabin'; fightResult = null; panX = 0; panY = 0; render(false); window.scrollTo({ top: 0 }); return; }
   const sd = e.target.closest('[data-slotdel]');
   if (sd) { const i = +sd.dataset.slotdel; if (delArmed !== i) { delArmed = i; sd.textContent = 'Tap again to delete'; setTimeout(() => { if (delArmed === i) { delArmed = null; render(false); } }, 3000); return; } delArmed = null; put(slotKey(i), null); if (i === slot) S = null; return render(false); }
-  if (e.target.closest('[data-slots]')) { showSlots = true; render(false); window.scrollTo({ top: 0 }); return; }
+  if (e.target.closest('[data-slots]')) { menuOpen = true; menuView = 'chars'; render(false); return; }
   if (e.target.closest('#sndbtn')) { SND.set(!SND.on); return; }
   if (SND.on && !SND.ctx) SND.set(true); // browsers only allow sound after a tap
   if (e.target.closest('[data-closeover]')) { $('overbg').hidden = true; return; }
@@ -1245,6 +1329,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.4', 'A proper title screen: Continue, New game, Characters, How to play and Sound, over the cabin at night. The ☰ button top left (or Menu at the bottom) takes you back to it.'],
   ['1.3.1', 'The cabin picture shows your stone wall (grey blocks, with gaps when it is badly damaged) instead of the wooden fence.'],
   ['1.3', 'Stone walls are repaired with stone (2 stone), also when you patch them during a night watch; an old stone wall that still asked for wood is fixed. Defending: guards now keep watch while you sleep (attacks 25% softer, and they wake you when it gets bad). New: spike pit (needs a shovel, every attack 15% softer) and sharpened stakes (2 logs make 4, each attack 20% softer and breaks one). The Barricades section shows what each repair costs and exactly how much softer attacks on this cabin hit.'],
   ['1.2', 'Your own cabins are real bases now: their own door and windows to barricade, their own stash and pantry, all cabin upgrades (sawbench, stove, bunks, fence...), land to claim around them, and people who live there. The Cabin tab shows the cabin you were last inside, with a quick look at your other cabins. Old own cabins are converted: their barricade becomes a door and two windows, their stash stays.'],
@@ -1277,7 +1362,7 @@ $('newsok').addEventListener('click', () => { $('newsbg').hidden = true; });
 let armed = null;
 $('reset').addEventListener('click', () => {
   if (!armed) { $('reset').textContent = 'Tap again to abandon this run'; armed = setTimeout(() => { armed = null; $('reset').textContent = 'New run'; }, 3000); return; }
-  clearTimeout(armed); armed = null; $('reset').textContent = 'New run'; S = null; save(); render(false);
+  clearTimeout(armed); armed = null; $('reset').textContent = 'New run'; S = null; save(); menuOpen = true; menuView = 'new'; render(false);
 });
 window.matchMedia('(min-width:1000px)').addEventListener('change', () => render(false));
 // side panels need to know how tall the top bar and the bottom bar are

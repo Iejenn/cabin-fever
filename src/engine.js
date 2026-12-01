@@ -17,9 +17,9 @@ const Engine = (() => {
   const CAP = 25, START_T = 7 * 60, FOOD_TICK = 12;
 
   const MODES = {
-    scavenger: { n: 'Scavenger', d: 'Die and you wake up at the cabin hours later, bag and all.' },
-    survivor: { n: 'Survivor', d: 'Die and your bag stays where you fell. Go back for it. You wake up at the cabin.' },
-    hardcore: { n: 'Hardcore', d: 'Die and it is over. Your survivor goes on the Fallen list.' },
+    scavenger: { n: 'Scavenger', d: 'Die and you wake up hours later, bag and all. The gentle way in.' },
+    survivor: { n: 'Survivor', d: 'Die and your bag stays where you fell, and your skills slip a little. Go back for it.' },
+    hardcore: { n: 'Hardcore', d: 'One life. Die and it is over, and your name goes on the Fallen list.' },
   };
 
   const ITEMS = {
@@ -1579,5 +1579,5 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.3.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.4.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
