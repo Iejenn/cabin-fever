@@ -53,7 +53,12 @@ h1{font:400 clamp(22px,4vw,30px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 .tabs button:focus-visible{outline:3px solid #ff5b3d;outline-offset:-3px}
 @media(max-width:999px){.tabs{display:flex}}
 @media(max-width:600px){.head h1{display:none}.hud{justify-content:space-between;gap:8px}.m i{width:26px}.clock .phase{display:none}}
-@media(max-width:380px){.meters{gap:5px}.m i{width:20px}.load{padding:3px 7px;gap:3px}}
+@media(max-width:600px){
+  .hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"clock clock load snd" "icons meters meters meters";column-gap:8px;row-gap:5px;padding:4px 0}
+  .clock{grid-area:clock}.hudicons{grid-area:icons}.hudicons:empty{display:none}.load{grid-area:load}.sndbtn{grid-area:snd;width:34px;height:34px}
+  .meters{grid-area:meters;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .m{gap:5px}.m i{width:auto;flex:1;height:8px}
+}
 
 /* scene */
 header{background:var(--band)}
@@ -334,6 +339,9 @@ details .acts{margin-top:4px}
 .carbox svg{color:#c99a2e}
 .cond{margin:4px 0;font-size:14px}.cond b{color:var(--accent);display:block;font-size:15px}
 .notebook{margin-top:12px}.notebook summary{font-weight:600;cursor:pointer;min-height:40px;display:flex;align-items:center}.notebook p{font-size:14px;font-style:italic;margin:6px 0}
+.hudicons{display:flex;align-items:center;gap:4px}
+.hudicons .wx svg{width:18px;height:18px}
+.hudicons .hurt{background:none;border:0;padding:0 2px;color:#ff8a6b;cursor:pointer;display:inline-flex}
 .hudbike{display:inline-flex;color:#8fd18a;font-style:normal;margin-left:2px}
 .clock .hurt{background:none;border:0;padding:0 2px;color:#ff8a6b;cursor:pointer;display:inline-flex;vertical-align:middle}
 .clock .hurt svg{width:18px;height:18px}
@@ -381,7 +389,7 @@ body.inmenu .topbar,body.inmenu header,body.inmenu main,body.inmenu footer,body.
 .tmenu .tb small{display:block;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
 .tmenu .tb.mode{text-align:left}
 .tmenu .tb.mode strong{display:block;font-size:19px}
-.tmenu .tb.mode span{display:block;font-weight:400;font-size:14px;opacity:.85;margin-top:2px}
+.tmenu .tb.mode span{display:block;font-weight:400;font-size:14px;color:#cfc8b8;margin-top:2px}
 .tmenu .tb.back{background:none;border-color:transparent;color:#b9b2a3;min-height:44px;font-weight:500}
 .tmenu h2{font:600 20px 'IBM Plex Sans',sans-serif;margin:0 0 4px;color:#efe9dc}
 .tmenu .tnote{color:#b9b2a3;font-size:14px;margin:0 0 6px}
@@ -390,6 +398,10 @@ body.inmenu .topbar,body.inmenu header,body.inmenu main,body.inmenu footer,body.
 .tmenu .slot span{color:#b9b2a3}
 .thow{text-align:left;background:rgba(20,26,24,.88);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 16px;max-height:52vh;overflow:auto}
 .thow h4{margin:12px 0 2px;color:#f3e7cf}.thow p{margin:0 0 6px;color:#cfc8b8;font-size:15px}
+.tname-in{display:flex;flex-direction:column;gap:4px;text-align:left;margin:4px 0 6px;color:#b9b2a3;font-size:14px}
+.tname-in input{min-height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(20,26,24,.94);color:#efe9dc;font:600 18px 'IBM Plex Sans',sans-serif;padding:0 14px}
+.tname-in input:focus{outline:3px solid #e0a030;outline-offset:1px}
+.renamer{display:flex;align-items:center;gap:10px;margin-bottom:10px}.renamer span{font-weight:600}.renamer input{flex:1;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--card,transparent);color:inherit;font:16px 'IBM Plex Sans',sans-serif;padding:0 10px}
 .tver{margin-top:22px;color:#8f897c;font-size:13px}.tver a{color:#cfc8b8}
 .menubtn{background:none;border:0;color:inherit;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;margin-right:4px;padding:0;flex:none}
 .menubtn svg{width:24px;height:24px}
@@ -412,7 +424,7 @@ footer p{margin:0;max-width:70ch}
 </div>
 <div class="topbar">
   <div class="head"><button class="menubtn" data-menu="main" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Cabin Fever</h1>
-    <div class="hud"><div class="clock" id="clock"></div><div class="meters" id="meters"></div><div class="load" id="load" hidden></div><button class="sndbtn" id="sndbtn" aria-label="Sound off" title="Sound"></button></div>
+    <div class="hud"><div class="clock" id="clock"></div><div class="hudicons" id="hudicons"></div><div class="meters" id="meters"></div><div class="load" id="load" hidden></div><button class="sndbtn" id="sndbtn" aria-label="Sound off" title="Sound"></button></div>
   </div>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Game screens"></nav>
 </div>
@@ -2036,7 +2048,7 @@ const Engine = (() => {
     return { title: T.n, sub: where(L.x, L.y), lines };
   }
 
-  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.4.0', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
+  return { defence, patchCost, homeKey, homeXY, isCabinAt, baseOf, baseName, allBases, ROLES, EVENTS, beds, crewOf, TANK, INJURIES, injList, isWinter, waltSpot, WALT, runner, OUTPOSTS, CABINS, CABIN_STEPS, cabinSpot, newGame, resolve, actions, describe, container, tileAt, where, weight, isNight, dayOf, clock, untilDark, VERSION: '1.4.1', WEATHER, weatherOf, wx, migrate, pantryCap, pantryUsed, onBase, score, untilDawn, blockMins, stepMins, sneakChance, ROOMS, LAND, FENCES, hatchetDur, UPGRADES, BUILT, pathTo, SHELTERS, isBlood, threat, key, srng, ITEMS, MODES, CAP, SKILLS, lvl, xpFor, eff, tiredPenalty };
 })();
 
 </script>
@@ -2058,6 +2070,10 @@ let S = readSlot(slot);
 let showSlots = false;
 // the title screen: open on launch; views: main, new, chars, how
 let menuOpen = true, menuView = 'main';
+// the name for a new character (you can type your own on the New game screen)
+const NAME_IDEAS = ['Sam', 'Robin', 'Alex', 'Jo', 'Kit', 'Charlie', 'Frankie', 'Max', 'Bo', 'Remy', 'Toni', 'Jesse'];
+let newName = '';
+const nameOf = (st, i) => (st && st.name) || `Character ${i}`;
 const save = () => put(slotKey(slot), S);
 let fallen = get(FKEY) || [];
 // open on the tab that matches where you are: outside → Map, inside → Cabin
@@ -2179,10 +2195,10 @@ function act(cmd) {
   else if (other) toast(other[1].length > 90 ? other[1].split('. ')[0] + '.' : other[1]);
   // on phones, jump to where the action is: a fight or a death shows on Map, walking in or out switches tab
   if (!wide()) { if ((S.combat && !inFight) || S.dead) tab = 'map'; else if (S.loc.k !== locBefore) tab = S.loc.k === 'cabin' ? 'cabin' : 'map'; }
-  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
+  if (S.dead && S.dead.final && !S.dead.recorded) { S.dead.recorded = true; fallen = fallen.concat({ name: S.name, score: S.dead.score, day: S.dead.days, cause: S.dead.cause }).sort((a, b) => b.score - a.score).slice(0, 10); put(FKEY, fallen); }
   save(); render(true);
 }
-function start(mode) { S = E.newGame(mode); lastLogLen = 0; tab = 'cabin'; showSlots = false; menuOpen = false; save(); render(false); }
+function start(mode) { S = E.newGame(mode); S.name = (newName || '').trim().slice(0, 24) || NAME_IDEAS[Math.floor(Math.random() * NAME_IDEAS.length)]; newName = ''; lastLogLen = 0; tab = 'cabin'; showSlots = false; menuOpen = false; save(); render(false); }
 const btn = (label, cmd, cls = '', extra = '') => `<button class="btn ${cls}" data-cmd="${esc(JSON.stringify(cmd))}"${extra}>${label}</button>`;
 const ICON = {
   hp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>',
@@ -2376,6 +2392,7 @@ function fitLog() {
 addEventListener('resize', () => { if (S) fitLog(); });
 // ---- title screen (the game menu)
 function slotInfo(st) { const dead = st.dead && st.dead.final; return `${E.MODES[st.mode].n} · day ${E.dayOf(st.t)} · score ${dead ? st.dead.score : E.score(st)}${dead ? ' · fallen' : st.dead ? ' · out cold' : ''}`; }
+document.addEventListener('input', (e) => { if (e.target.id === 'newname') newName = e.target.value; if (e.target.id === 'rename') { const v = e.target.value.trim().slice(0, 24); if (S && v) { S.name = v; save(); } } });
 function renderTitle() {
   document.body.classList.add('inmenu'); $('title').hidden = false; $('tver').textContent = `v${E.VERSION}`;
   // background: the cabin at night, from the same drawing as the game
@@ -2384,7 +2401,7 @@ function renderTitle() {
   const free = [1, 2, 3].find((i) => !readSlot(i));
   let h = '';
   if (menuView === 'main') {
-    if (live) h += `<button class="tb main" data-tcontinue="1">Continue<small>Character ${slot} · ${esc(slotInfo(cur))}</small></button>`;
+    if (live) h += `<button class="tb main" data-tcontinue="1">Continue<small>${esc(nameOf(cur, slot))} · ${esc(slotInfo(cur))}</small></button>`;
     h += `<button class="tb${live ? '' : ' main'}" data-tview="new">New game</button>`;
     if (any) h += `<button class="tb" data-tview="chars">Characters</button>`;
     h += `<button class="tb" data-tview="how">How to play</button>`;
@@ -2392,12 +2409,14 @@ function renderTitle() {
   } else if (menuView === 'new') {
     const target = free || slot, over = readSlot(target);
     h += `<h2>New game</h2><p class="tnote">You wake up in your uncle's cabin deep in the woods. No fence, no walls, just a door with an old latch and two windows. Every night, they come. Every night, there are more.</p>`;
-    if (over) h += `<p class="tnote warn">All 3 character slots are used: this replaces Character ${target} (${esc(slotInfo(over))}). Or go back and pick a slot under Characters.</p>`;
+    if (!newName) newName = NAME_IDEAS[Math.floor(Math.random() * NAME_IDEAS.length)];
+    h += `<label class="tname-in"><span>Your name</span><input id="newname" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(newName)}"></label>`;
+    if (over) h += `<p class="tnote warn">All 3 character slots are used: this replaces ${esc(nameOf(over, target))} (${esc(slotInfo(over))}). Or go back and pick a slot under Characters.</p>`;
     h += Object.entries(E.MODES).map(([id, m]) => `<button class="tb mode" data-tnew="${id}" data-tslot="${target}"><strong>${esc(m.n)}</strong><span>${esc(m.d)}</span></button>`).join('');
     h += `<button class="tb back" data-tview="main">← Back</button>`;
   } else if (menuView === 'chars') {
     h += `<h2>Characters</h2><p class="tnote">Up to 3, each with its own mode, woods and cabin.</p>`;
-    h += [1, 2, 3].map((i) => { const st = readSlot(i); return st ? `<button class="tb${i === slot ? ' main' : ''}" data-slotplay="${i}">Character ${i}${i === slot ? ' · last played' : ''}<small>${esc(slotInfo(st))}</small></button>` : `<button class="tb" data-tview="new" data-tpick="${i}">Character ${i}<small>Empty · start a new game</small></button>`; }).join('');
+    h += [1, 2, 3].map((i) => { const st = readSlot(i); return st ? `<button class="tb${i === slot ? ' main' : ''}" data-slotplay="${i}">${esc(nameOf(st, i))}${i === slot ? ' · last played' : ''}<small>${esc(slotInfo(st))}</small></button>` : `<button class="tb" data-tview="new" data-tpick="${i}">Empty slot<small>Start a new game</small></button>`; }).join('');
     h += `<button class="tb back" data-tview="main">← Back</button>`;
   } else if (menuView === 'how') {
     h += `<div class="thow">${$('howto').innerHTML}</div><button class="tb back" data-tview="main">← Back</button>`;
@@ -2409,7 +2428,7 @@ function render(animate) {
   if (menuOpen || showSlots || !S) { if (!S && menuView === 'main' && ![1, 2, 3].some((i) => readSlot(i))) menuView = 'main'; showSlots = false; renderTitle(); return; }
   document.body.classList.remove('inmenu'); $('title').hidden = true;
   if (false) { // (old character screen, replaced by the title screen)
-    $('clock').textContent = ''; $('meters').innerHTML = ''; $('load').hidden = true; $('dock').hidden = true;
+    $('clock').textContent = ''; $('hudicons').innerHTML = ''; $('meters').innerHTML = ''; $('load').hidden = true; $('dock').hidden = true;
     $('scene').className = 'panel scene';
     if (showSlots) {
       $('scene').innerHTML = `<h2>Your characters</h2><p class="sub">Up to ${SLOTS}, each with its own mode, woods and cabin</p><div class="slots">${[1, 2, 3].map((i) => {
@@ -2426,10 +2445,11 @@ function render(animate) {
   $('log').hidden = false; $('mapp').hidden = false; $('dock').hidden = false; $('tut').hidden = tutHidden;
   const c = S.char, night = E.isNight(S.t), ud = E.untilDark(S.t), L = S.loc;
   // HUD
+  $('hudicons').innerHTML = '';
   $('clock').innerHTML = `Day ${E.dayOf(S.t)} · ${E.clock(S.t)}<span class="phase"> · ${night ? (E.isBlood(E.dayOf(S.t - 360)) ? 'blood moon' : 'night') : ud <= 120 ? `dark in ${fmt(ud)}` : 'day'}</span>`;
-  { const w = E.wx(S); if (w !== 'clear') $('clock').insertAdjacentHTML('beforeend', `<span class="wx" title="${E.WEATHER[w].n}: ${E.WEATHER[w].d}" aria-label="Weather: ${E.WEATHER[w].n}">${ICON[w]}</span>`); }
-  { const inj = E.injList(c); if (inj.length) $('clock').insertAdjacentHTML('beforeend', `<button class="wx hurt" data-tabbtn="you" title="${esc(inj.map((k) => E.INJURIES[k].n).join(', '))}" aria-label="Injured: ${esc(inj.map((k) => E.INJURIES[k].n).join(', '))}">${ICON.hurt}</button>`); }
-  if (E.isWinter(E.dayOf(S.t)) && E.wx(S) !== 'snow') $('clock').insertAdjacentHTML('beforeend', `<span class="wx" title="Winter: snow, frozen lakes, firewood every night" aria-label="Winter">${ICON.snow}</span>`);
+  { const w = E.wx(S); if (w !== 'clear') $('hudicons').insertAdjacentHTML('beforeend', `<span class="wx" title="${E.WEATHER[w].n}: ${E.WEATHER[w].d}" aria-label="Weather: ${E.WEATHER[w].n}">${ICON[w]}</span>`); }
+  { const inj = E.injList(c); if (inj.length) $('hudicons').insertAdjacentHTML('beforeend', `<button class="wx hurt" data-tabbtn="you" title="${esc(inj.map((k) => E.INJURIES[k].n).join(', '))}" aria-label="Injured: ${esc(inj.map((k) => E.INJURIES[k].n).join(', '))}">${ICON.hurt}</button>`); }
+  if (E.isWinter(E.dayOf(S.t)) && E.wx(S) !== 'snow') $('hudicons').insertAdjacentHTML('beforeend', `<span class="wx" title="Winter: snow, frozen lakes, firewood every night" aria-label="Winter">${ICON.snow}</span>`);
   $('clock').className = 'clock' + (night || ud <= 120 ? ' warn' : '');
   const meter = (k, v, low, lab) => `<span class="m${low ? ' low' : ''}${pulse.includes(k) ? ' pulse' : ''}" title="${lab} ${Math.round(v)}/100" aria-label="${lab} ${Math.round(v)} of 100">${ICON[k]}<i><b style="width:${Math.max(0, Math.min(100, v))}%"></b></i></span>`;
   $('meters').innerHTML = meter('hp', Math.max(0, c.hp), c.hp < 30, 'Health') + meter('food', c.food, c.food < 20, 'Food') + meter('en', c.en, c.en < 25, 'Energy');
@@ -2474,7 +2494,7 @@ function render(animate) {
       !S.dead.final && m.deaths ? `Deaths so far: <b>${m.deaths}</b>.` : '',
       S.mode === 'survivor' && !S.dead.final ? `Your bag stays where you died (${esc((S.lastWords || {}).where || 'out there')}) and every skill lost 10% experience.` : '',
     ].filter(Boolean);
-    const title = S.dead.final ? `Run over · day ${S.dead.days}` : `You died · day ${S.dead.days}`;
+    const who = S.name ? `${S.name} · ` : '', title = S.dead.final ? `${who}Run over · day ${S.dead.days}` : `${who}died · day ${S.dead.days}`;
     shareData = { day: S.dead.days, cause: S.dead.cause, lines, score: S.dead.score, mode: E.MODES[S.mode].n, title, deaths: S.dead.final ? 0 : m.deaths };
     const card = `<h3>${esc(title)}</h3><p class="cause">${esc(S.dead.cause)}.</p>${lines.map((l) => `<p>${l}</p>`).join('')}<p class="score">Score <b>${esc(S.dead.score)}</b></p>`;
     const wake = E.actions(S).filter((a) => a.cmd.t === 'respawn').map((a) => btn(esc(a.label), a.cmd, a.cmd.at ? '' : 'main')).join('');
@@ -2679,7 +2699,7 @@ function skillText(k, b) {
 function saveCode() { return 'CF1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
 function readCode(code) { try { const t = code.trim(); if (!t.startsWith('CF1:')) return null; const st = JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); return st && st.v === 3 && st.char && st.world ? E.migrate(st) : null; } catch (e) { return null; } }
 function renderSave() {
-  $('savep').innerHTML = `<details><summary>Back up or move your save</summary>
+  $('savep').innerHTML = `${S ? `<label class="renamer"><span>Name</span><input id="rename" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(S.name || '')}" placeholder="Character ${slot}"></label>` : ''}<details><summary>Back up or move your save</summary>
     <p class="note">Your run lives only in this browser. Copy the save code and keep it somewhere safe, or paste it on another device.</p>
     <p class="note"><b>Install as an app:</b> in your browser menu choose <i>Add to Home screen</i> (Android) or Share → <i>Add to Home Screen</i> (iPhone). It then opens full-screen and works offline.</p>
     <div class="acts"><button class="btn" id="copysave">Copy save code</button></div>
@@ -2817,7 +2837,7 @@ const LEGEND = [
   ['Your land', ''], ['⚑', 'Claimed, not cleared yet'], ['_', 'Cleared field'], ['sprout', 'Potato farm: 3 potatoes a day'], ['apple', 'Apple orchard: 4 apples a day'], ['crate', 'Food storage: +150 pantry space'], ['fnone', 'Your land, no fence yet (unprotected)'], ['fgood', 'Fence over 75%'], ['fmid', 'Fence 50–75%'], ['fbad', 'Fence under 50%: repair it'],
   ['Other', ''], ['seen', 'Striped, faded: seen from next door, not visited yet'], ['CAR', 'Your car (yellow tag)'], ['?', 'Where Walt went (after all 9 notebook pages)'], ['(?)', 'Yellow ? in a circle: you heard something there (crash, shots, smoke) or a note points to a stash'], ['bag', 'Your dropped bag'], ['house', 'Your own cabin (or Walt\'s at the centre)'], ['1/3', 'Cabin being built: steps done'], ['⚑', 'Your outpost (top-right flag): hole up any time, has a stash']];
 $('legend').innerHTML = LEGEND.map(([g, t]) => !t ? `<dt class="lh">${esc(g)}</dt>` : `<dt${g[0] === 'f' && g.length > 3 && g !== 'farm' ? ` class="${g.replace('f', 'f-')}"` : g === 'lake' ? ' class="lk"' : g === 'meadow' ? ' class="md"' : g === 'adj' ? ' class="ladj"' : ''}>${({ crate: CRATE, sprout: SPROUT, apple: APPLE, fnone: '', fgood: '', fmid: '', fbad: '', lake: '', meadow: '', tree: TREE, house: HOUSE, vhouse: placeIcon('house'), bag: ICON.bag, me: '<span class="lgme"></span>', adj: '', dirt: '<svg viewBox="0 0 24 24" fill="none" stroke="#a88760" stroke-width="4" aria-hidden="true"><path d="M-2 12h28"/></svg>', road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="6" aria-hidden="true"><path d="M-2 12h28"/></svg>' })[g] ?? (placeIcon(g) || esc(g))}</dt><dd>${esc(t)}</dd>`).join('') + '<dt style="opacity:.4">G</dt><dd>Greyed out: picked clean and salvaged, nothing left</dd>';
-function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
+function renderFallen() { $('fallenp').hidden = !fallen.length; $('fallen').innerHTML = fallen.map((f, i) => `<li><span>${i + 1}. ${f.name ? `${esc(f.name)} · ` : ''}Day ${esc(f.day)} · ${esc(f.cause)}</span><b>${esc(f.score)}</b></li>`).join(''); }
 
 // --- share the end-of-run overview as a picture (1080x1350, fits Instagram/WhatsApp nicely)
 function runImage(d) {
@@ -2843,7 +2863,7 @@ function runImage(d) {
 async function shareRun() {
   if (!shareData) return;
   const blob = await runImage(shareData), file = new File([blob], `cabin-fever-day-${shareData.day}.png`, { type: 'image/png' });
-  const text = `I survived ${shareData.day - 1} nights in Cabin Fever${shareData.deaths ? ` (and died ${shareData.deaths} ${shareData.deaths === 1 ? 'time' : 'times'})` : ''}. Score ${shareData.score}. Can you beat it? https://iejenn.github.io/cabin-fever/`;
+  const text = `${S && S.name ? S.name + ' survived' : 'I survived'} ${shareData.day - 1} nights in Cabin Fever${shareData.deaths ? ` (and died ${shareData.deaths} ${shareData.deaths === 1 ? 'time' : 'times'})` : ''}. Score ${shareData.score}. Can you beat it? https://iejenn.github.io/cabin-fever/`;
   // phones: the share sheet (WhatsApp, Signal, Instagram...); otherwise download the picture
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -2854,7 +2874,7 @@ document.addEventListener('click', (e) => {
   // title screen
   const tv = e.target.closest('[data-tview]'); if (tv) { if (tv.dataset.tpick) { slot = +tv.dataset.tpick; put(AKEY, slot); } menuView = tv.dataset.tview; renderTitle(); $('title').scrollTo({ top: 0 }); return; }
   if (e.target.closest('[data-tcontinue]')) { S = readSlot(slot); lastLogLen = S ? S.log.length : 0; menuOpen = false; return render(false); }
-  const tn = e.target.closest('[data-tnew]'); if (tn) { slot = +tn.dataset.tslot; put(AKEY, slot); return start(tn.dataset.tnew); }
+  const tn = e.target.closest('[data-tnew]'); if (tn) { if ($('newname')) newName = $('newname').value; slot = +tn.dataset.tslot; put(AKEY, slot); return start(tn.dataset.tnew); }
   if (e.target.closest('[data-tsound]')) { SND.set(!SND.on); renderTitle(); return; }
   if (e.target.closest('[data-news]')) { e.preventDefault(); $('newsbtn').click(); return; }
   const mb = e.target.closest('[data-menu]'); if (mb) { menuOpen = true; menuView = mb.dataset.menu; save(); render(false); return; }
@@ -2912,6 +2932,7 @@ document.addEventListener('click', async (e) => {
 renderSave();
 // version and change list
 const CHANGES = [
+  ['1.4.1', 'Name your character when you start a new game (and rename them in the You tab). Names show on the title screen, in Characters, on the death overview, the share picture and the Fallen list. On phones the top bar now has two rows so the icons no longer overlap.'],
   ['1.4', 'A proper title screen: Continue, New game, Characters, How to play and Sound, over the cabin at night. The ☰ button top left (or Menu at the bottom) takes you back to it.'],
   ['1.3.1', 'The cabin picture shows your stone wall (grey blocks, with gaps when it is badly damaged) instead of the wooden fence.'],
   ['1.3', 'Stone walls are repaired with stone (2 stone), also when you patch them during a night watch; an old stone wall that still asked for wood is fixed. Defending: guards now keep watch while you sleep (attacks 25% softer, and they wake you when it gets bad). New: spike pit (needs a shovel, every attack 15% softer) and sharpened stakes (2 logs make 4, each attack 20% softer and breaks one). The Barricades section shows what each repair costs and exactly how much softer attacks on this cabin hit.'],
